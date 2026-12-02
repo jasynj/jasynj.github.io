@@ -590,34 +590,6 @@
       }
     },
     {
-      "id": "gsu-clubs",
-      "name": "GSU Clubs & Organizations Portal",
-      "context": "Production · Grambling State University",
-      "summary": "A full-stack directory that centralizes every club and Greek organization at Grambling State. Presidents manage their constitutions and bylaws in a password-protected editor; admins keep oversight across all organizations.",
-      "outcome": "In production, serving 600+ students, admins, and org presidents.",
-      "stack": [
-        "PostgreSQL",
-        "Prisma",
-        "Supabase",
-        "Role-based auth"
-      ],
-      "links": [
-        {
-          "kind": "live",
-          "url": "https://gsu-clubs-portal.vercel.app/"
-        },
-        {
-          "kind": "code",
-          "url": "https://github.com/jasynj/gsu-clubs-portal"
-        }
-      ],
-      "category": "client",
-      "image": {
-        "src": "assets/images/clubs.jpg",
-        "alt": "GSU Clubs & Organizations Portal directory page"
-      }
-    },
-    {
       "id": "safelink",
       "name": "SafeLink Mesh AI",
       "context": "BE Smart Hackathon · Finalist",
