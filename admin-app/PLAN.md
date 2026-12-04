@@ -1,0 +1,132 @@
+# Portfolio admin, v1 plan
+
+Planned 2026-12-04 on branch `admin`. Nothing here is built yet.
+
+## Goal
+
+Edit the portfolio from a form on a laptop, without touching code. v1 is done when I can add a
+hackathon with a photo, preview the whole site, publish, see it live, and restore the previous
+version, all from the admin.
+
+## Scope
+
+In:
+
+- Experience and projects: add, edit, delete, hide, including links, demos, metrics and highlights.
+- Reorder projects and project rows. Experience stays sorted by start date, as the site does today.
+- Profile (about, hero facts, education, honors, booking link, photos), skills, leadership,
+  project row names.
+- Image uploads: resized and compressed in the browser, with click-to-set focus.
+- Private drafts, whole-site preview, a list of changes, one Publish button.
+- History of past publishes with Restore.
+
+Out: resume upload, text written into `index.html` (name, title, tagline, links, email), phone
+polish, AI writing help, GitHub prefill, entry duplication, analytics, inbox.
+
+## How it works
+
+```
+jasynj.github.io/admin  ── redirect ──▶  Worker on workers.dev
+                                         behind Cloudflare Access (emailed code)
+                                          ├─ admin UI (static files)
+                                          ├─ /api      ─▶ D1: draft and pending images
+                                          ├─ /preview  ─▶ live site + draft content
+                                          └─ publish   ─▶ GitHub: one commit
+                                                           └▶ GitHub Pages rebuilds
+```
+
+- **Site code does not change.** The admin writes the same `data/content.json`, valid against
+  `data/schema.json`.
+- **Admin UI:** plain HTML, CSS and JavaScript modules, using the site's colors, fonts and square
+  corners. No framework and no chess decoration.
+- **Worker:** plain JavaScript. One dependency, `jose`, to verify the Access token.
+- **Storage:** D1 holds the draft (the whole document, plus which repo version it started from) and
+  images not yet published. A D1 value is limited to 2 MB, so images must be well under that after
+  resizing.
+- **Code:** everything in `admin-app/`, deployed by hand with `wrangler deploy`.
+
+### Publish
+
+1. Validate the draft. Block on: a missing required field (the site would silently skip the entry),
+   a bad date, a duplicate id, an unknown project row, an image without an alt field.
+2. Check that `data/content.json` on GitHub is still the version the draft started from. If not,
+   stop, and offer to reload and keep the draft's hidden entries.
+3. Remove hidden entries and the `hidden` flag.
+4. Make one commit with `content.json` and any newly referenced images. Message: `content: …`, no
+   attribution trailer. The branch only moves forward, never by force.
+
+The file keeps its current key order and 2-space formatting, so each commit's diff shows only what
+changed.
+
+### Hidden entries
+
+They live only in the D1 draft, never in a new publish. They survive reload, discard and restore.
+If a restored version contains an entry that is hidden now, it stays hidden. Anything published
+before it was hidden remains visible in the public git history, images included.
+
+### Images
+
+Accepted: JPEG, PNG, WebP. No SVG. Photos are saved as JPEG at up to 1600px wide; logos stay PNG to
+keep transparency. Redrawing in the browser also drops photo metadata such as location. Every upload
+gets a new file name, so nothing existing is overwritten.
+
+### Preview
+
+The Worker serves the live site's files under `/preview`, swapping in the draft `content.json` and
+pending images. The real renderers draw it, so there is no second copy to keep in step.
+
+### Ids
+
+Generated from the name when an entry is created, then locked, because `#exp-<id>` and
+`#project-<id>` links depend on them.
+
+## Security
+
+- Cloudflare Access allows one email, the contact address shown on the site.
+- The Worker also verifies the Access token on every request and refuses if it is missing or wrong.
+- Version (preview) URLs are turned off.
+- GitHub access is a fine-grained token limited to this repo with Contents read and write, stored as
+  a Worker secret. It is never committed.
+- That permission could write any file, so the Worker itself only writes `data/content.json`,
+  `assets/images/` and `assets/logos/`.
+- Requests that change anything must come from the admin's own origin.
+
+## Before building (Jason)
+
+1. In the Cloudflare dashboard, set up Zero Trust on the Free plan and pick a team name. Cloudflare
+   asks for payment details even on the free plan.
+2. Run `wrangler login`. Optionally reconnect the Cloudflare connector with Workers, D1 and Access
+   permissions.
+3. In phase 2: create the GitHub token and enter it with `wrangler secret put GITHUB_TOKEN`.
+4. In phase 2: approve pushing a test branch, `admin-test`, to GitHub.
+
+## Phases
+
+One commit each.
+
+| # | Build | Done when |
+| --- | --- | --- |
+| 1 | Worker skeleton, Access, token check | Only the allowed email gets in; a request without a valid token is refused |
+| 2 | Load content into a draft, publish to `admin-test` | Publishing no changes makes no diff; one edit makes a one-field diff; an outside change is detected |
+| 3 | Experience and project editors, hide, delete, reorder, validation | Every field in the schema for both can be edited; hidden entries stay out of the commit |
+| 4 | Profile, skills, leadership, rows | The rest of `content.json` can be edited |
+| 5 | Image upload and focus picker | A large photo is published small, with the chosen focus |
+| 6 | Whole-site preview and change list | The preview matches what publishing then shows |
+| 7 | History and restore | A past version loads as a draft and can be published |
+| 8 | Go live: publish to `main`, add `admin/index.html` redirect, exclude `admin-app/` from Pages in `_config.yml`, update docs | The goal above works end to end |
+
+Logic that can be tested without Cloudflare (validation, hiding, merging, change list) gets
+`node --test` tests.
+
+Nothing is pushed or merged to `main` without Jason saying so at that moment.
+
+## To check while building
+
+- Workers Free plan CPU and request limits against a publish with several images. The plan is to
+  encode images in the browser to keep Worker work small.
+- Current dashboard steps for turning on Access for a workers.dev address.
+
+## Once it is live
+
+- Publishing commits straight to `main`, so run `git pull` before editing the repo by hand.
+- `CLAUDE.md` still points to `data/README.md`, which was removed. Fix in phase 8.
