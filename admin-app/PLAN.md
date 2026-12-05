@@ -2,8 +2,11 @@
 
 Planned 2026-12-04 on branch `admin`. Phases 1 to 5 are built and deployed; the admin is at
 `https://portfolio-admin.cjason-canvas.workers.dev` behind Cloudflare Access, and a real publish to
-`admin-test` made a one-line commit. Outside-change detection is covered by tests only, and a real
-publish with pictures hasn't been tried on Cloudflare yet. Next: phase 6.
+`admin-test` made a one-line commit, and a real publish with one picture (1600x1002, 100 KB) worked.
+Outside-change detection is covered by tests only. Next: phase 6.
+
+Phase 8 note: switching to `main` starts a fresh draft, and `admin-test` content is not carried over.
+Before switching, ask which test edits are real (the Jarms Delight screenshot may be).
 
 ## Goal
 
