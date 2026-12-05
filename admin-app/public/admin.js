@@ -1,6 +1,7 @@
 // The admin screen. Experience and projects are a list on the left with the selected entry's
 // form on the right; the other tabs are a single form.
 
+import { changes } from "./changes.js";
 import { entryForm, h } from "./form.js";
 import { KINDS, byStartDesc, editEntry, moveProject, newEntry } from "./model.js";
 import { uploads } from "./pictures.js";
@@ -13,7 +14,12 @@ const status = $("[data-status]");
 const tabs = $("[data-tabs]");
 const list = $("[data-list]");
 const editor = $("[data-editor]");
-const buttons = { save: $("[data-save]"), publish: $("[data-publish]"), discard: $("[data-discard]") };
+const buttons = {
+  save: $("[data-save]"),
+  preview: $("[data-preview]"),
+  publish: $("[data-publish]"),
+  discard: $("[data-discard]"),
+};
 
 const TITLES = {
   experience: "Experience",
@@ -85,6 +91,8 @@ function describe() {
 function refresh() {
   const waiting = busy || uploads.pending > 0;
   buttons.save.disabled = waiting || !edited();
+  // The preview shows the saved draft.
+  buttons.preview.disabled = waiting || !draft || edited();
   buttons.publish.disabled = waiting || !draft || edited() || !draft.changed;
   buttons.discard.disabled = waiting;
   for (const section of [tabs, list, editor]) section.inert = busy;
@@ -93,10 +101,13 @@ function refresh() {
   if (!busy && edited() && /^(Matches|Saved draft)/.test(status.textContent)) status.textContent = "Unsaved changes.";
 
   const problems = validate(doc);
+  const pending = changes(draft.base, doc).length;
   for (const button of tabs.children) {
-    const count = problems.filter((p) => p.collection === button.dataset.tab).length;
-    button.setAttribute("aria-pressed", String(button.dataset.tab === tab));
-    button.textContent = TITLES[button.dataset.tab] + (count ? ` (${count} to fix)` : "");
+    const name = button.dataset.tab;
+    const count = problems.filter((p) => p.collection === name).length;
+    const note = name === "changes" ? pending && ` (${pending})` : count && ` (${count} to fix)`;
+    button.setAttribute("aria-pressed", String(name === tab));
+    button.textContent = TITLES[name] + (note || "");
   }
   for (const button of list.querySelectorAll("[data-index]")) {
     const index = Number(button.dataset.index);
@@ -218,7 +229,7 @@ function drawSection() {
   editor.replaceChildren(
     h("h2", {}, TITLES[tab]),
     h("div", { className: "problems", "data-problems": true, hidden: true }),
-    ...SECTIONS[tab].render({ doc, locked, edit, redraw })
+    ...SECTIONS[tab].render({ doc, base: draft.base, locked, edit, redraw })
   );
 }
 
@@ -299,6 +310,7 @@ function save() {
 }
 
 buttons.save.addEventListener("click", save);
+buttons.preview.addEventListener("click", () => open("/preview/", "_blank", "noopener"));
 
 buttons.publish.addEventListener("click", () => {
   const problems = validate(doc);
@@ -309,7 +321,10 @@ buttons.publish.addEventListener("click", () => {
     status.textContent = `Not published. ${problems.length} to fix, starting with: ${first.message}`;
     return;
   }
-  if (!confirm(`Publish the draft to the "${draft.branch}" branch?`)) return;
+  const list = changes(draft.base, doc);
+  const shown = list.slice(0, 12).map((line) => `• ${line}`);
+  if (list.length > shown.length) shown.push(`…and ${list.length - shown.length} more (see Changes)`);
+  if (!confirm(`Publish to the "${draft.branch}" branch?\n\n${shown.join("\n")}`)) return;
   run("Publishing…", async () => {
     const result = await api("POST", "/api/publish", { revision: draft.revision });
     load(result.draft);

@@ -64,16 +64,14 @@ test("the admin shows a pending picture from the draft and the rest from the bra
   const asked = [];
   const context = {
     store,
-    repo: "me/site",
-    branch: "admin-test",
-    fetch: async (url) => (asked.push(url), new Response("from-github")),
+    github: { readFile: async (file) => (asked.push(file), new Response("from-github")) },
   };
 
   const pending = await handleMedia(path, context);
   assert.equal(pending.headers.get("Content-Type"), "image/jpeg");
   assert.equal(Buffer.from(await pending.arrayBuffer()).toString("base64"), JPEG);
   assert.equal(await (await handleMedia("assets/logos/meta.png", context)).text(), "from-github");
-  assert.deepEqual(asked, ["https://raw.githubusercontent.com/me/site/admin-test/assets/logos/meta.png"]);
+  assert.deepEqual(asked, ["assets/logos/meta.png"]);
 
   for (const bad of ["index.html", "assets/images/../../index.html", "assets/images/x.svg"]) {
     assert.equal((await handleMedia(bad, context)).status, 404, bad);

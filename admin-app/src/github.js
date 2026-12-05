@@ -53,6 +53,23 @@ export function createGitHub({ repo, branch, token, fetch: send = (...args) => f
     throw error;
   }
 
+  // Any file on the branch, as raw bytes. Null if it isn't there.
+  async function readFile(path) {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    const res = await send(`https://api.github.com/repos/${repo}/contents/${encoded}?ref=${encodeURIComponent(branch)}`, {
+      method: "GET",
+      headers: {
+        Accept: "application/vnd.github.raw+json",
+        "User-Agent": "portfolio-admin",
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (res.ok) return res;
+    if (res.status === 404) return null;
+    throw new Problem(`GitHub said ${res.status} while loading ${path}.`, 502);
+  }
+
   async function readContent(ref = branch) {
     const file = await call("GET", `contents/${CONTENT_PATH}?ref=${encodeURIComponent(ref)}`);
     return { text: decodeBase64(file.content), sha: file.sha };
@@ -90,5 +107,5 @@ export function createGitHub({ repo, branch, token, fetch: send = (...args) => f
     return { sha: created.sha, url: `https://github.com/${repo}/commit/${created.sha}` };
   }
 
-  return { readContent, commit };
+  return { readContent, readFile, commit };
 }

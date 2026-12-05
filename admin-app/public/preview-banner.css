@@ -1,0 +1,13 @@
+/* The label on the preview of the site. */
+.admin-preview {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  z-index: 100;
+  margin: 0;
+  padding: 6px 12px;
+  background: #f6f6f3;
+  color: #141414;
+  font: 600 0.8rem/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}

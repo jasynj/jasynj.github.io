@@ -1,6 +1,7 @@
 // What can be done with the draft. `store` holds it and `github` is the repo, so this
 // file knows nothing about D1 or HTTP.
 
+import { published } from "../public/changes.js";
 import { Problem } from "./errors.js";
 import { CONTENT_PATH, blobSha } from "./github.js";
 import { COLLECTIONS, validate } from "../public/validate.js";
@@ -25,14 +26,7 @@ export function serialize(doc, previous) {
   return JSON.stringify(doc, null, 2) + (previous.endsWith("\n") ? "\n" : "");
 }
 
-// What goes to the site: the draft without hidden entries or the hidden flag.
-export function published(doc) {
-  const next = { ...doc };
-  for (const key of COLLECTIONS) {
-    next[key] = doc[key].filter((entry) => !entry.hidden).map(({ hidden, ...entry }) => entry);
-  }
-  return next;
-}
+export { published };
 
 // Hidden entries exist only in the draft, so they are carried onto whatever is loaded from the
 // repo, in their old places. One that is also in the repo stays hidden.
@@ -75,6 +69,7 @@ export function createDrafts({ store, github, branch }) {
   const view = (row, outdated) => ({
     doc: JSON.parse(row.doc),
     publishedIds: ids(row.base_doc),
+    base: JSON.parse(row.base_doc),
     revision: row.revision,
     updatedAt: row.updated_at,
     changed: hasChanges(row),
@@ -112,6 +107,16 @@ export function createDrafts({ store, github, branch }) {
   return {
     discard,
     upload: (details, data) => saveUpload(store, details, data),
+
+    // Exactly the file that publishing the saved draft would write.
+    async previewContent() {
+      let row = await store.get();
+      if (!row || row.branch !== branch) {
+        await discard();
+        row = await store.get();
+      }
+      return serialize(published(JSON.parse(row.doc)), row.base_doc);
+    },
 
     async open() {
       const row = await store.get();

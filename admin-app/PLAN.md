@@ -1,9 +1,9 @@
 # Portfolio admin, v1 plan
 
-Planned 2026-12-04 on branch `admin`. Phases 1 to 5 are built and deployed; the admin is at
+Planned 2026-12-04 on branch `admin`. Phases 1 to 6 are built and deployed; the admin is at
 `https://portfolio-admin.cjason-canvas.workers.dev` behind Cloudflare Access, and a real publish to
 `admin-test` made a one-line commit, and a real publish with one picture (1600x1002, 100 KB) worked.
-Outside-change detection is covered by tests only. Next: phase 6.
+Outside-change detection is covered by tests only. Next: phase 7.
 
 Phase 8 note: switching to `main` starts a fresh draft, and `admin-test` content is not carried over.
 Before switching, ask which test edits are real (the Jarms Delight screenshot may be).
@@ -36,7 +36,7 @@ jasynj.github.io/admin  ── redirect ──▶  Worker on workers.dev
                                          behind Cloudflare Access (emailed code)
                                           ├─ admin UI (static files)
                                           ├─ /api      ─▶ D1: draft and pending images
-                                          ├─ /preview  ─▶ live site + draft content
+                                          ├─ /preview  ─▶ branch's site files + draft content
                                           └─ publish   ─▶ GitHub: one commit
                                                            └▶ GitHub Pages rebuilds
 ```
@@ -79,8 +79,10 @@ gets a new file name, so nothing existing is overwritten.
 
 ### Preview
 
-The Worker serves the live site's files under `/preview`, swapping in the draft `content.json` and
-pending images. The real renderers draw it, so there is no second copy to keep in step.
+The Worker serves the site's files from the branch it publishes to under `/preview`, swapping in the
+draft `content.json` and pending images. The real renderers draw it, so there is no second copy to
+keep in step. Because those scripts run on the admin's address, the preview's security policy lets
+them fetch only from `/preview/`.
 
 ### Ids
 

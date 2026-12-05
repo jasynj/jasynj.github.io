@@ -351,6 +351,11 @@ button.picker {
   margin-top: 24px;
 }
 
+.changes li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
 :focus-visible {
   outline: 2px solid var(--paper);
   outline-offset: 2px;

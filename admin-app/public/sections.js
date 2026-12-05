@@ -1,5 +1,6 @@
 // The tabs that edit one part of the file rather than a list of entries.
 
+import { changes } from "./changes.js";
 import { PROFILE_FIELDS, SKILL_FIELDS } from "./fields.js";
 import { h, objectForm } from "./form.js";
 import { newRow, renameRow } from "./model.js";
@@ -74,8 +75,18 @@ function projectRows({ doc, locked, edit, redraw }) {
   ];
 }
 
+function changeList({ base, doc }) {
+  const list = changes(base, doc);
+  if (!list.length) return [h("p", { className: "hint" }, "Nothing differs from what is published.")];
+  return [
+    h("p", { className: "hint" }, "What publishing would change, including anything not saved yet."),
+    h("ul", { className: "changes" }, list.map((line) => h("li", {}, line))),
+  ];
+}
+
 export const SECTIONS = {
   projectCategories: { title: "Project rows", render: projectRows },
   profile: { title: "Profile", render: (context) => objectForm(PROFILE_FIELDS, context.doc.profile, context) },
   skills: { title: "Skills & leadership", render: (context) => objectForm(SKILL_FIELDS, context.doc, context) },
+  changes: { title: "Changes", render: changeList },
 };

@@ -305,3 +305,14 @@ test("the API takes a picture as plain text", async () => {
   assert.equal(response.status, 200);
   assert.match((await response.json()).path, /^assets\/images\/hello-/);
 });
+
+test("the preview's content is exactly what publishing then writes", async () => {
+  const { drafts, repo } = await setup();
+  const first = await drafts.open();
+  first.doc.projects[0].summary = "Previewed.";
+  first.doc.projects[1].hidden = true;
+  await drafts.save(first.doc, first.revision);
+  const preview = await drafts.previewContent();
+  await drafts.publish((await drafts.open()).revision);
+  assert.equal(repo.text, preview);
+});
