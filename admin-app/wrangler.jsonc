@@ -13,10 +13,11 @@
     "binding": "ASSETS",
     "run_worker_first": true
   },
-  // None of these are secrets. While any is empty, the Worker refuses every request.
+  // None of these are secrets. POLICY_AUD is the audience tag of the "Portfolio admin" Access
+  // application. While any of them is empty, the Worker refuses every request.
   "vars": {
     "TEAM_DOMAIN": "https://cjason.cloudflareaccess.com",
-    "POLICY_AUD": "",
+    "POLICY_AUD": "c050f3cabc73290ada870f7a9eda73656f7e8893837c721e048c3769e225d7a9",
     "ALLOWED_EMAIL": "jasoncj.dev@gmail.com"
   }
 }
