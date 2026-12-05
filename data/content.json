@@ -504,7 +504,7 @@
       "summary": "A fitness tracker for logging meals and workouts and visualizing nutrition and calorie output, powered by real food and exercise data.",
       "outcome": "LLM-generated workout plans, WebSocket sync, and dual auth (Firebase + JWT); presented to Meta leadership.",
       "stack": [
-        "MongoDB",
+        "PostgreSQL",
         "Express",
         "React",
         "Node.js",
