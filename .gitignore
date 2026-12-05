@@ -4,3 +4,8 @@
 .impeccable/
 .DS_Store
 CLAUDE.md
+
+# Admin app
+admin-app/node_modules/
+admin-app/.wrangler/
+admin-app/.dev.vars

@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "portfolio-admin",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  // Version URLs would be a second way in, so they stay off.
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // Every request, static files included, goes through the Worker's token check first.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  // None of these are secrets. While any is empty, the Worker refuses every request.
+  "vars": {
+    "TEAM_DOMAIN": "https://cjason.cloudflareaccess.com",
+    "POLICY_AUD": "",
+    "ALLOWED_EMAIL": "jasoncj.dev@gmail.com"
+  }
+}

@@ -1,6 +1,7 @@
 # Portfolio admin, v1 plan
 
-Planned 2026-12-04 on branch `admin`. Nothing here is built yet.
+Planned 2026-12-04 on branch `admin`. Phase 1 is deployed but locked: sign-in protection is not on yet,
+so `https://portfolio-admin.cjason-canvas.workers.dev` refuses every request.
 
 ## Goal
 
@@ -94,12 +95,12 @@ Generated from the name when an entry is created, then locked, because `#exp-<id
 ## Before building (Jason)
 
 1. Done 2026-12-04: Zero Trust on the Free plan, team domain `cjason.cloudflareaccess.com`.
-2. Add **One-time PIN** as a login method (Zero Trust > Integrations > Identity providers). New
-   accounts don't have it by default.
-3. Run `wrangler login`. Optionally reconnect the Cloudflare connector with Workers, D1 and Access
-   permissions.
-4. In phase 1: turn on Access for the Worker. In its policy, put the allowed email under Include and
-   One-time PIN under Require. As two Include rules, anyone with a code would get in.
+2. Done 2026-12-04: One-time PIN added as a login method; `wrangler login`.
+3. Reconnect the Cloudflare connector with Access Apps and Policies write, Access Organizations and
+   Identity Providers read, and Workers Scripts read.
+4. Claude then creates the Access application for the Worker through the API: the allowed email under
+   Include and One-time PIN under Require (as two Include rules, anyone with a code would get in),
+   puts its AUD tag in `POLICY_AUD`, and redeploys.
 5. In phase 2: create the GitHub token and enter it with `wrangler secret put GITHUB_TOKEN`.
 6. In phase 2: approve pushing a test branch, `admin-test`, to GitHub.
 
