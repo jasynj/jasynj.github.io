@@ -172,8 +172,7 @@ button[aria-pressed="true"] {
 }
 
 .list .entry[aria-current="true"] {
-  border-left-color: var(--paper);
-  border-left-width: 3px;
+  border-color: var(--paper);
   background: var(--ink-raised);
 }
 
