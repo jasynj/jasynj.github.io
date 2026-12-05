@@ -93,12 +93,15 @@ Generated from the name when an entry is created, then locked, because `#exp-<id
 
 ## Before building (Jason)
 
-1. In the Cloudflare dashboard, set up Zero Trust on the Free plan and pick a team name. Cloudflare
-   asks for payment details even on the free plan.
-2. Run `wrangler login`. Optionally reconnect the Cloudflare connector with Workers, D1 and Access
+1. Done 2026-12-04: Zero Trust on the Free plan, team domain `cjason.cloudflareaccess.com`.
+2. Add **One-time PIN** as a login method (Zero Trust > Integrations > Identity providers). New
+   accounts don't have it by default.
+3. Run `wrangler login`. Optionally reconnect the Cloudflare connector with Workers, D1 and Access
    permissions.
-3. In phase 2: create the GitHub token and enter it with `wrangler secret put GITHUB_TOKEN`.
-4. In phase 2: approve pushing a test branch, `admin-test`, to GitHub.
+4. In phase 1: turn on Access for the Worker. In its policy, put the allowed email under Include and
+   One-time PIN under Require. As two Include rules, anyone with a code would get in.
+5. In phase 2: create the GitHub token and enter it with `wrangler secret put GITHUB_TOKEN`.
+6. In phase 2: approve pushing a test branch, `admin-test`, to GitHub.
 
 ## Phases
 
