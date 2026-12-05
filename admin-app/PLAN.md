@@ -1,9 +1,8 @@
 # Portfolio admin, v1 plan
 
-Planned 2026-12-04 on branch `admin`. Phase 1 is live at
-`https://portfolio-admin.cjason-canvas.workers.dev`, behind Cloudflare Access ("Portfolio admin"
-application, one-time PIN, one allowed email), and sign-in works. Phase 2 is deployed; it needs the
-`admin-test` branch on GitHub and the `GITHUB_TOKEN` secret before its checks can run for real.
+Planned 2026-12-04 on branch `admin`. Phases 1 and 2 are done: the admin is live at
+`https://portfolio-admin.cjason-canvas.workers.dev` behind Cloudflare Access, and a real publish to
+`admin-test` made a one-line commit. Outside-change detection is covered by tests only. Next: phase 3.
 
 ## Goal
 
@@ -100,9 +99,8 @@ Generated from the name when an entry is created, then locked, because `#exp-<id
 2. Done 2026-12-04: One-time PIN added as a login method; `wrangler login`.
 3. Done 2026-12-04: connector reconnected with Access permissions.
 4. Done 2026-12-04: Access application created through the API, its AUD tag set as `POLICY_AUD`.
-5. Open: create the GitHub token and enter it with `wrangler secret put GITHUB_TOKEN`.
-6. Approved 2026-12-04, not yet pushed (blocked by Claude Code's permission check):
-   `git push origin main:admin-test`.
+5. Done 2026-12-04: GitHub token set as the `GITHUB_TOKEN` secret. It expires after at most a year.
+6. Done 2026-12-04: `admin-test` pushed.
 
 ## Phases
 
