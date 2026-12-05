@@ -13,7 +13,9 @@ const realContent = readFileSync(new URL("../../data/content.json", import.meta.
 // The real store and SQL, on an in-memory SQLite that answers like D1.
 function memoryStore() {
   const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync(new URL("../migrations/0001_draft.sql", import.meta.url), "utf8"));
+  for (const migration of ["0001_draft", "0002_uploads"]) {
+    db.exec(readFileSync(new URL(`../migrations/${migration}.sql`, import.meta.url), "utf8"));
+  }
   return createStore({
     prepare(sql) {
       const statement = db.prepare(sql);
@@ -22,6 +24,7 @@ function memoryStore() {
         bind(...next) { values = next; return this; },
         first: async () => statement.get(...values) ?? null,
         run: async () => statement.run(...values),
+        all: async () => ({ results: statement.all(...values) }),
       };
     },
   });
@@ -29,7 +32,7 @@ function memoryStore() {
 
 // A one-file GitHub: enough of the API to commit content.json.
 async function fakeGitHub(text) {
-  const repo = { text, head: "c0", commits: [], files: { c0: text }, moveOnUpdate: false, requests: [] };
+  const repo = { text, head: "c0", commits: [], files: { c0: text }, moveOnUpdate: false, requests: [], blobs: [], tree: [] };
   const trees = {};
   repo.editOutside = (next) => {
     repo.head = `outside-${repo.commits.length}`;
@@ -50,7 +53,12 @@ async function fakeGitHub(text) {
     if (method === "GET" && path.startsWith("git/commits/")) {
       return ok({ tree: { sha: await blobSha(repo.files[path.split("/").pop()]) } });
     }
+    if (path === "git/blobs") {
+      repo.blobs.push(input);
+      return ok({ sha: `blob${repo.blobs.length}` });
+    }
     if (path === "git/trees") {
+      repo.tree = input.tree;
       const sha = await blobSha(input.tree[0].content);
       trees[sha] = input.tree[0].content;
       return ok({ sha });
@@ -239,4 +247,61 @@ test("an entry the site would drop is saved but not published", async () => {
   const saved = await drafts.save(doc, revision);
   await assert.rejects(drafts.publish(saved.revision), { status: 422 });
   assert.equal(repo.commits.length, 0);
+});
+
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]).toString("base64");
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]).toString("base64");
+
+test("publishing commits the pictures in use with the content, then lets go of them", async () => {
+  const { drafts, repo, store } = await setup();
+  const { path: cover } = await drafts.upload({ folder: "images", name: "cover" }, JPEG);
+  const { path: unused } = await drafts.upload({ folder: "logos", name: "unused" }, PNG);
+
+  const first = await drafts.open();
+  first.doc.projects[0].image = { src: cover, alt: "", focus: "50% 30%" };
+  first.doc.projects.push({ id: "later", hidden: true, image: { src: unused, alt: "" } });
+  const saved = await drafts.save(first.doc, first.revision);
+  await drafts.publish(saved.revision);
+
+  assert.deepEqual(repo.blobs, [{ encoding: "base64", content: JPEG }]);
+  assert.deepEqual(repo.tree.map((e) => e.path), ["data/content.json", cover]);
+  assert.equal(repo.tree[1].sha, "blob1");
+  assert.equal(repo.commits.length, 1);
+  // The hidden entry's picture waits until the entry is published.
+  assert.deepEqual(await store.uploadPaths(), [unused]);
+});
+
+test("pictures stay in the draft when publishing fails", async () => {
+  const { drafts, repo, store } = await setup();
+  const { path } = await drafts.upload({ folder: "images", name: "cover" }, JPEG);
+  const first = await drafts.open();
+  first.doc.projects[0].image = { src: path, alt: "" };
+  const saved = await drafts.save(first.doc, first.revision);
+  repo.moveOnUpdate = true;
+  await assert.rejects(drafts.publish(saved.revision), { status: 409 });
+  assert.deepEqual(await store.uploadPaths(), [path]);
+});
+
+test("too many new pictures at once are refused before anything is sent", async () => {
+  const { drafts, repo } = await setup();
+  const first = await drafts.open();
+  const media = [];
+  for (let i = 0; i <= 15; i++) {
+    const data = Buffer.from([0xff, 0xd8, 0xff, 0xe0, i, 0]).toString("base64");
+    media.push({ src: (await drafts.upload({ folder: "images", name: "p" }, data)).path, alt: "" });
+  }
+  first.doc.experience[0].media = media;
+  const saved = await drafts.save(first.doc, first.revision);
+  await assert.rejects(drafts.publish(saved.revision), { status: 422 });
+  assert.equal(repo.requests.filter((r) => r.startsWith("POST")).length, 0);
+});
+
+test("the API takes a picture as plain text", async () => {
+  const { drafts } = await setup();
+  const response = await handleApi(
+    new Request("https://a.example/api/uploads?folder=images&name=hello.jpg", { method: "POST", body: JPEG }),
+    drafts
+  );
+  assert.equal(response.status, 200);
+  assert.match((await response.json()).path, /^assets\/images\/hello-/);
 });

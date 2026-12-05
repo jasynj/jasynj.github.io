@@ -3,6 +3,7 @@
 
 import { entryForm, h } from "./form.js";
 import { KINDS, byStartDesc, editEntry, moveProject, newEntry } from "./model.js";
+import { uploads } from "./pictures.js";
 import { SECTIONS } from "./sections.js";
 import { COLLECTIONS, validate } from "./validate.js";
 
@@ -82,11 +83,14 @@ function describe() {
 
 // Buttons and problem markers, after any change.
 function refresh() {
-  buttons.save.disabled = busy || !edited();
-  buttons.publish.disabled = busy || !draft || edited() || !draft.changed;
-  buttons.discard.disabled = busy;
+  const waiting = busy || uploads.pending > 0;
+  buttons.save.disabled = waiting || !edited();
+  buttons.publish.disabled = waiting || !draft || edited() || !draft.changed;
+  buttons.discard.disabled = waiting;
   for (const section of [tabs, list, editor]) section.inert = busy;
   if (!doc) return;
+  // Don't leave an "all saved" message up once there is something unsaved.
+  if (!busy && edited() && /^(Matches|Saved draft)/.test(status.textContent)) status.textContent = "Unsaved changes.";
 
   const problems = validate(doc);
   for (const button of tabs.children) {
@@ -328,8 +332,10 @@ addEventListener("keydown", (event) => {
   }
 });
 
+addEventListener("uploads", refresh);
+
 addEventListener("beforeunload", (event) => {
-  if (edited()) event.preventDefault();
+  if (edited() || uploads.pending) event.preventDefault();
 });
 
 run("Loading…", async () => {

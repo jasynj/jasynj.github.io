@@ -2,6 +2,7 @@ import { verifyAccess, isSameOrigin } from "./auth.js";
 import { handleApi } from "./api.js";
 import { createDrafts } from "./draft.js";
 import { createGitHub } from "./github.js";
+import { handleMedia } from "./media.js";
 import { createStore } from "./store.js";
 
 const SECURITY_HEADERS = {
@@ -10,6 +11,8 @@ const SECURITY_HEADERS = {
     "default-src 'self'",
     "style-src 'self' https://fonts.googleapis.com",
     "font-src https://fonts.gstatic.com",
+    // Entries may point at a picture hosted elsewhere.
+    "img-src 'self' https:",
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",
@@ -35,10 +38,13 @@ export default {
 
     const { pathname } = new URL(request.url);
     if (pathname === "/api/me") return secured(Response.json({ email }));
+    const { DB, GITHUB_REPO: repo, GITHUB_BRANCH: branch, GITHUB_TOKEN: token } = env;
     if (pathname.startsWith("/api/")) {
-      const { DB, GITHUB_REPO: repo, GITHUB_BRANCH: branch, GITHUB_TOKEN: token } = env;
       const drafts = createDrafts({ store: createStore(DB), github: createGitHub({ repo, branch, token }), branch });
       return secured(await handleApi(request, drafts));
+    }
+    if (pathname.startsWith("/media/")) {
+      return secured(await handleMedia(pathname.slice("/media/".length), { store: createStore(DB), repo, branch }));
     }
 
     return secured(await env.ASSETS.fetch(request));

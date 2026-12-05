@@ -17,6 +17,9 @@ const ROUTES = {
     return drafts.save(doc, revision);
   },
   "POST /api/draft/discard": (drafts) => drafts.discard(),
+  // The body is the picture itself as base64, so a large one isn't parsed as JSON.
+  "POST /api/uploads": async (drafts, request) =>
+    drafts.upload(Object.fromEntries(new URL(request.url).searchParams), await request.text()),
   "POST /api/publish": async (drafts, request) => drafts.publish(((await body(request)) ?? {}).revision),
 };
 

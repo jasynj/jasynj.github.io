@@ -1,8 +1,9 @@
 # Portfolio admin, v1 plan
 
-Planned 2026-12-04 on branch `admin`. Phases 1 to 4 are built and deployed; the admin is at
+Planned 2026-12-04 on branch `admin`. Phases 1 to 5 are built and deployed; the admin is at
 `https://portfolio-admin.cjason-canvas.workers.dev` behind Cloudflare Access, and a real publish to
-`admin-test` made a one-line commit. Outside-change detection is covered by tests only. Next: phase 5.
+`admin-test` made a one-line commit. Outside-change detection is covered by tests only, and a real
+publish with pictures hasn't been tried on Cloudflare yet. Next: phase 6.
 
 ## Goal
 
@@ -69,8 +70,8 @@ before it was hidden remains visible in the public git history, images included.
 
 ### Images
 
-Accepted: JPEG, PNG, WebP. No SVG. Photos are saved as JPEG at up to 1600px wide; logos stay PNG to
-keep transparency. Redrawing in the browser also drops photo metadata such as location. Every upload
+Accepted: JPEG, PNG, WebP. No SVG. Photos are saved as JPEG at up to 1600px wide (2400px tall);
+logos stay PNG, up to 800px, to keep transparency. One publish carries at most 15 new pictures. Redrawing in the browser also drops photo metadata such as location. Every upload
 gets a new file name, so nothing existing is overwritten.
 
 ### Preview

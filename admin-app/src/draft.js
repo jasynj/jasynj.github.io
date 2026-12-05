@@ -4,8 +4,21 @@
 import { Problem } from "./errors.js";
 import { CONTENT_PATH, blobSha } from "./github.js";
 import { COLLECTIONS, validate } from "../public/validate.js";
+import { saveUpload } from "./uploads.js";
 
 const MAX_BYTES = 1_000_000;
+// Keeps one publish within the Workers Free plan's request limits.
+export const MAX_PICTURES = 15;
+
+// Every picture path the published file points at.
+function picturePaths(doc) {
+  const paths = new Set();
+  JSON.stringify(doc, (key, value) => {
+    if ((key === "src" || key === "thumbnail") && value) paths.add(value);
+    return value;
+  });
+  return paths;
+}
 
 // Keeps the file's own layout: 2-space indent, and a final newline only if it had one.
 export function serialize(doc, previous) {
@@ -98,6 +111,7 @@ export function createDrafts({ store, github, branch }) {
 
   return {
     discard,
+    upload: (details, data) => saveUpload(store, details, data),
 
     async open() {
       const row = await store.get();
@@ -137,12 +151,23 @@ export function createDrafts({ store, github, branch }) {
         const [first] = problems;
         throw new Problem(`Not published. ${problems.length} to fix, starting with "${first.where}": ${first.message}`, 422);
       }
-      const text = serialize(published(doc), row.base_doc);
+      const out = published(doc);
+      const text = serialize(out, row.base_doc);
+      // Only pictures the published file uses go up. A hidden entry's stay in D1.
+      const used = picturePaths(out);
+      const pictures = (await store.uploadPaths()).filter((path) => used.has(path));
+      if (pictures.length > MAX_PICTURES) {
+        throw new Problem(`That's ${pictures.length} new pictures. Publish at most ${MAX_PICTURES} at a time (hide some entries first).`, 422);
+      }
       const commit = await github.commit({
-        files: [{ path: CONTENT_PATH, content: text }],
+        files: [
+          { path: CONTENT_PATH, content: text },
+          ...pictures.map((path) => ({ path, base64: () => store.getUpload(path) })),
+        ],
         message: "content: update from the admin",
         expectedContentSha: row.base_sha,
       });
+      await store.removeUploads(pictures);
       // The draft keeps its hidden entries; only the starting point moves.
       const next = { ...row, base_doc: text, base_sha: await blobSha(text) };
       await store.replace(next);

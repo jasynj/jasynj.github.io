@@ -1,19 +1,10 @@
-// Builds the form for one entry and writes what you type straight into it. Everything is made
-// with DOM calls, so nothing from the content is ever read as HTML.
+// Builds the form for one entry and writes what you type straight into it.
 
 import { FIELDS } from "./fields.js";
+import { h } from "./h.js";
+import { focusPicker, pictureTools } from "./pictures.js";
 
-export function h(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(props)) {
-    if (value === undefined || value === null || value === false) continue;
-    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
-    else if (name in node && name !== "list") node[name] = value;
-    else node.setAttribute(name, value === true ? "" : value);
-  }
-  node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
-  return node;
-}
+export { h };
 
 let nextId = 0;
 
@@ -67,13 +58,13 @@ function linesBox(value, write) {
   return node;
 }
 
-function column(spec, value, write) {
+function column(spec, value, write, { thumbnail } = {}) {
   if (spec.options) return labelled(spec.label, select(spec.options, value, write));
   if (spec.lines) return labelled(spec.label, linesBox(value, write));
-  return labelled(
-    spec.label,
-    input({ value, multiline: spec.multiline, placeholder: spec.placeholder, list: spec.image ? "image-paths" : undefined }, write)
-  );
+  const box = input({ value, multiline: spec.multiline, placeholder: spec.placeholder, list: spec.image ? "image-paths" : undefined }, write);
+  const field = labelled(spec.label, box);
+  if (spec.image) field.append(pictureTools(box, spec.folder ?? "images", { thumbnail }));
+  return field;
 }
 
 // A repeatable list: metrics, highlights, logos, links.
@@ -134,25 +125,30 @@ function rows(field, entry, edit, redraw) {
 
 // A single object such as the cover picture or the demo. It disappears once all of it is empty.
 function group(field, entry, edit) {
-  return h(
-    "fieldset",
-    {},
-    h("legend", {}, field.label),
-    field.columns.map((spec) =>
-      column(spec, entry[field.key]?.[spec.key], (value) =>
-        edit(() => {
-          const next = { ...entry[field.key] };
-          put(next, spec.key, value);
-          if (!Object.values(next).some(Boolean)) delete entry[field.key];
-          else {
-            // The schema wants a description on every picture, even an empty one.
-            if (field.columns.some((c) => c.key === "alt")) next.alt ??= "";
-            entry[field.key] = next;
-          }
-        })
-      )
-    )
+  let picker = null;
+  const write = (key, value) => {
+    edit(() => {
+      const next = { ...entry[field.key] };
+      put(next, key, value);
+      if (!Object.values(next).some(Boolean)) delete entry[field.key];
+      else {
+        // The schema wants a description on every picture, even an empty one.
+        if (field.columns.some((c) => c.key === "alt")) next.alt ??= "";
+        entry[field.key] = next;
+      }
+    });
+    picker?.update();
+  };
+
+  // A focus is picked on the picture itself rather than typed.
+  const focused = field.columns.some((c) => c.key === "focus");
+  const typed = field.columns.filter((c) => c.key !== "focus");
+  const controls = typed.map((spec) =>
+    column(spec, entry[field.key]?.[spec.key], (value) => write(spec.key, value), { thumbnail: !focused })
   );
+  if (focused) picker = focusPicker(() => entry[field.key] ?? {}, (value) => write("focus", value));
+
+  return h("fieldset", {}, h("legend", {}, field.label), controls, picker?.element);
 }
 
 function control(field, entry, doc, collection, edit, redraw) {

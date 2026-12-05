@@ -59,7 +59,7 @@ export const FIELDS = {
     { key: "highlights", label: "Highlights", type: "rows", add: "Add highlight", columns: [{ key: null, label: "Bullet", multiline: true }] },
     { key: "tags", label: "Tags", type: "lines" },
     { key: "cover", label: "Cover picture (card and details)", type: "group", columns: [...IMAGE.map((c) => ({ ...c, image: c.key === "src" })), FOCUS] },
-    { key: "logos", label: "Logos", type: "rows", add: "Add logo", columns: IMAGE.map((c) => ({ ...c, image: c.key === "src" })) },
+    { key: "logos", label: "Logos", type: "rows", add: "Add logo", columns: IMAGE.map((c) => ({ ...c, image: c.key === "src", folder: "logos" })) },
     { key: "media", label: "Evidence pictures", type: "rows", add: "Add picture", columns: IMAGE.map((c) => ({ ...c, image: c.key === "src" })) },
     LINKS,
     DEMO,

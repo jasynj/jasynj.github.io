@@ -37,7 +37,8 @@ export function createGitHub({ repo, branch, token, fetch: send = (...args) => f
         "X-GitHub-Api-Version": "2022-11-28",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      // A string is already JSON.
+      body: typeof body === "string" ? body : body ? JSON.stringify(body) : undefined,
     });
     if (res.ok) return res.json();
 
@@ -66,10 +67,17 @@ export function createGitHub({ repo, branch, token, fetch: send = (...args) => f
     if ((await readContent(head)).sha !== expectedContentSha) throw new Problem(OUTSIDE_CHANGE, 409);
 
     const baseTree = (await call("GET", `git/commits/${head}`)).tree.sha;
-    const tree = await call("POST", "git/trees", {
-      base_tree: baseTree,
-      tree: files.map(({ path, content }) => ({ path, mode: "100644", type: "blob", content })),
-    });
+    const entries = [];
+    // Pictures go up one at a time, so only one is in memory.
+    for (const { path, content, base64 } of files) {
+      const entry = { path, mode: "100644", type: "blob" };
+      if (base64) {
+        // Already checked as base64, so it can be spliced in without re-encoding all of it.
+        entry.sha = (await call("POST", "git/blobs", `{"encoding":"base64","content":"${await base64()}"}`)).sha;
+      } else entry.content = content;
+      entries.push(entry);
+    }
+    const tree = await call("POST", "git/trees", { base_tree: baseTree, tree: entries });
     if (tree.sha === baseTree) return null;
 
     const created = await call("POST", "git/commits", { message, tree: tree.sha, parents: [head] });
