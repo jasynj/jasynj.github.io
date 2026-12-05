@@ -42,3 +42,51 @@ h1 {
   outline: 2px solid var(--paper);
   outline-offset: 2px;
 }
+
+label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+textarea {
+  width: 100%;
+  height: 60vh;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: #1d1d1b;
+  color: var(--paper);
+  font: 0.85rem/1.6 "Geist Mono", ui-monospace, monospace;
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--paper);
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper);
+  font: 600 1rem "Figtree", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+button:disabled {
+  border-color: var(--rule);
+  color: var(--fg-muted);
+  cursor: default;
+}
+
+.status {
+  overflow-wrap: anywhere;
+}

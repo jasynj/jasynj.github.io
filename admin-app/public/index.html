@@ -11,8 +11,17 @@
 <body>
   <main>
     <h1>Portfolio admin</h1>
-    <p class="who" data-who role="status">Checking sign-in…</p>
-    <p>Editing isn't built yet.</p>
+    <p class="who" data-who>Checking sign-in…</p>
+
+    <label for="doc">Draft of content.json</label>
+    <textarea id="doc" data-doc spellcheck="false" disabled></textarea>
+
+    <div class="actions">
+      <button type="button" data-save disabled>Save draft</button>
+      <button type="button" data-publish disabled>Publish</button>
+      <button type="button" data-discard disabled>Discard draft</button>
+    </div>
+    <p class="status" data-status role="status"></p>
   </main>
 </body>
 </html>

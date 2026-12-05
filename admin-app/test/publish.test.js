@@ -1,0 +1,205 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { handleApi } from "../src/api.js";
+import { createDrafts, serialize } from "../src/draft.js";
+import { blobSha, createGitHub } from "../src/github.js";
+import { createStore } from "../src/store.js";
+
+const realContent = readFileSync(new URL("../../data/content.json", import.meta.url), "utf8");
+
+// The real store and SQL, on an in-memory SQLite that answers like D1.
+function memoryStore() {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../migrations/0001_draft.sql", import.meta.url), "utf8"));
+  return createStore({
+    prepare(sql) {
+      const statement = db.prepare(sql);
+      let values = [];
+      return {
+        bind(...next) { values = next; return this; },
+        first: async () => statement.get(...values) ?? null,
+        run: async () => statement.run(...values),
+      };
+    },
+  });
+}
+
+// A one-file GitHub: enough of the API to commit content.json.
+async function fakeGitHub(text) {
+  const repo = { text, head: "c0", commits: [], files: { c0: text }, moveOnUpdate: false, requests: [] };
+  const trees = {};
+  repo.editOutside = (next) => {
+    repo.head = `outside-${repo.commits.length}`;
+    repo.text = repo.files[repo.head] = next;
+  };
+  repo.fetch = async (url, { method, body }) => {
+    const path = url.split("/repos/me/site/")[1];
+    repo.requests.push(`${method} ${path}`);
+    const input = body && JSON.parse(body);
+    const ok = (data) => Response.json(data);
+
+    if (path.startsWith("contents/")) {
+      const ref = new URL(url).searchParams.get("ref");
+      const found = repo.files[ref] ?? repo.text;
+      return ok({ content: Buffer.from(found).toString("base64"), sha: await blobSha(found) });
+    }
+    if (path === "git/ref/heads/admin-test") return ok({ object: { sha: repo.head } });
+    if (method === "GET" && path.startsWith("git/commits/")) {
+      return ok({ tree: { sha: await blobSha(repo.files[path.split("/").pop()]) } });
+    }
+    if (path === "git/trees") {
+      const sha = await blobSha(input.tree[0].content);
+      trees[sha] = input.tree[0].content;
+      return ok({ sha });
+    }
+    if (path === "git/commits") {
+      const sha = `c${repo.commits.length + 1}`;
+      repo.files[sha] = trees[input.tree];
+      repo.commits.push({ sha, message: input.message, parents: input.parents });
+      return ok({ sha });
+    }
+    if (method === "PATCH") {
+      assert.equal(input.force, false);
+      if (repo.moveOnUpdate) return Response.json({ message: "Update is not a fast forward" }, { status: 422 });
+      repo.head = input.sha;
+      repo.text = repo.files[input.sha];
+      return ok({});
+    }
+    return Response.json({ message: "Not Found" }, { status: 404 });
+  };
+  return repo;
+}
+
+async function setup({ text = realContent, token = "t", branch = "admin-test", store = memoryStore() } = {}) {
+  const repo = await fakeGitHub(text);
+  const github = createGitHub({ repo: "me/site", branch, token, fetch: repo.fetch });
+  return { repo, github, store, drafts: createDrafts({ store, github, branch }) };
+}
+
+test("blobSha matches Git's own id for the content file", async () => {
+  const expected = execFileSync("git", ["hash-object", "--stdin"], { input: realContent }).toString().trim();
+  assert.equal(await blobSha(realContent), expected);
+});
+
+test("rewriting the real content file changes no bytes", () => {
+  assert.equal(serialize(JSON.parse(realContent), realContent), realContent);
+});
+
+test("a new draft matches the repo, and publishing it makes no commit", async () => {
+  const { drafts, repo } = await setup();
+  const draft = await drafts.open();
+  assert.equal(draft.changed, false);
+  const result = await drafts.publish(draft.revision);
+  assert.equal(result.commit, null);
+  assert.equal(repo.commits.length, 0);
+});
+
+test("one edit makes one commit that changes one line", async () => {
+  const { drafts, repo } = await setup();
+  const draft = await drafts.open();
+  draft.doc.profile.education.gpa = "4.00 / 4.00";
+  const saved = await drafts.save(draft.doc, draft.revision);
+  assert.equal(saved.changed, true);
+
+  const { commit, draft: after } = await drafts.publish(saved.revision);
+  assert.match(commit.url, /commit\/c1$/);
+  assert.equal(after.changed, false);
+  assert.deepEqual(repo.commits, [{ sha: "c1", message: "content: update from the admin", parents: ["c0"] }]);
+  const before = realContent.split("\n");
+  assert.equal(repo.text.split("\n").filter((line, i) => line !== before[i]).length, 1);
+
+  // The published version is the new starting point, so a second edit publishes too.
+  assert.equal((await drafts.open()).outdated, false);
+});
+
+test("an outside change blocks publishing and keeps both versions", async () => {
+  const { drafts, repo } = await setup();
+  const draft = await drafts.open();
+  draft.doc.profile.schedule = "https://example.com/mine";
+  const saved = await drafts.save(draft.doc, draft.revision);
+  const theirs = realContent.replace("Grambling, LA", "Atlanta, GA");
+  repo.editOutside(theirs);
+
+  assert.equal((await drafts.open()).outdated, true);
+  await assert.rejects(drafts.publish(saved.revision), { status: 409 });
+  assert.equal(repo.text, theirs);
+  assert.equal(repo.commits.length, 0);
+  assert.equal((await drafts.discard()).outdated, false);
+});
+
+test("an untouched draft follows an outside change by itself", async () => {
+  const { drafts, repo } = await setup();
+  await drafts.open();
+  repo.editOutside(realContent.replace('"May 2028"', '"May 2027"'));
+  const next = await drafts.open();
+  assert.equal(next.doc.profile.education.graduation, "May 2027");
+  assert.equal(next.changed, false);
+});
+
+test("a branch that moves mid-publish is reported, and the draft is kept", async () => {
+  const { drafts, repo } = await setup();
+  const draft = await drafts.open();
+  draft.doc.skills = [];
+  const saved = await drafts.save(draft.doc, draft.revision);
+  repo.moveOnUpdate = true;
+  await assert.rejects(drafts.publish(saved.revision), { status: 409 });
+  assert.equal((await drafts.open()).changed, true);
+});
+
+test("a stale tab can't save or publish over a newer draft", async () => {
+  const { drafts } = await setup();
+  const first = await drafts.open();
+  await drafts.save({ ...first.doc, skills: [] }, first.revision);
+  await assert.rejects(drafts.save(first.doc, first.revision), { status: 409 });
+  await assert.rejects(drafts.publish(first.revision), { status: 409 });
+});
+
+test("a draft from another branch is never published to this one", async () => {
+  const store = memoryStore();
+  const test_ = await setup({ store });
+  const draft = await test_.drafts.open();
+  const saved = await test_.drafts.save({ ...draft.doc, skills: [] }, draft.revision);
+
+  const main = await setup({ store, branch: "main" });
+  await assert.rejects(main.drafts.publish(saved.revision), { status: 409 });
+  assert.equal((await main.drafts.open()).changed, false);
+});
+
+test("a document that would break the site isn't saved", async () => {
+  const { drafts } = await setup();
+  const { doc, revision } = await drafts.open();
+  for (const bad of [null, [], { ...doc, projects: {} }, { ...doc, profile: undefined }, { ...doc, experience: [null] }]) {
+    await assert.rejects(drafts.save(bad, revision), { status: 400 });
+  }
+});
+
+test("without a token the draft loads but nothing can be published", async () => {
+  const { drafts, repo } = await setup({ token: "" });
+  const draft = await drafts.open();
+  const saved = await drafts.save({ ...draft.doc, skills: [] }, draft.revision);
+  await assert.rejects(drafts.publish(saved.revision), { status: 503 });
+  assert.equal(repo.commits.length, 0);
+});
+
+test("only content and pictures can be written", async () => {
+  const { github, repo } = await setup();
+  for (const path of ["index.html", "src/main.js", "assets/images/..", "assets/images/../../index.html", "assets/resume/x.pdf"]) {
+    await assert.rejects(github.commit({ files: [{ path, content: "x" }], message: "m", expectedContentSha: "x" }), { status: 400 }, path);
+  }
+  assert.equal(repo.requests.length, 0);
+});
+
+test("the API answers with the draft, and with a readable error", async () => {
+  const { drafts } = await setup();
+  const call = (method, path, body) => handleApi(new Request(`https://a.example${path}`, { method, body }), drafts);
+
+  assert.equal((await call("GET", "/api/draft")).status, 200);
+  assert.equal((await call("GET", "/api/nothing")).status, 404);
+  assert.equal((await call("PUT", "/api/draft", "{oops")).status, 400);
+  const stale = await call("POST", "/api/publish", JSON.stringify({ revision: "old" }));
+  assert.equal(stale.status, 409);
+  assert.match((await stale.json()).error, /Reload/);
+});
