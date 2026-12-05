@@ -56,8 +56,20 @@ function put(object, key, value) {
 
 const REQUIRED = new Set(["kind", "role", "org", "start", "name", "category", "summary:projects"]);
 
+// A list typed as one item per line. The text box is left as typed.
+function linesBox(value, write) {
+  const node = h("textarea", {
+    // Tall enough to show every line, with one to spare.
+    rows: Math.max(4, (value?.length ?? 0) + 1),
+    oninput: (e) => write(e.target.value.split("\n").map((l) => l.trim()).filter(Boolean)),
+  });
+  node.value = (value ?? []).join("\n");
+  return node;
+}
+
 function column(spec, value, write) {
   if (spec.options) return labelled(spec.label, select(spec.options, value, write));
+  if (spec.lines) return labelled(spec.label, linesBox(value, write));
   return labelled(
     spec.label,
     input({ value, multiline: spec.multiline, placeholder: spec.placeholder, list: spec.image ? "image-paths" : undefined }, write)
@@ -71,7 +83,8 @@ function rows(field, entry, edit, redraw) {
     edit(() => {
       const next = [...(entry[field.key] ?? [])];
       apply(next);
-      put(entry, field.key, next);
+      if (field.keepEmpty) entry[field.key] = next;
+      else put(entry, field.key, next);
     });
   };
   const restructure = (apply) => {
@@ -80,7 +93,9 @@ function rows(field, entry, edit, redraw) {
   };
   const blank = () => {
     if (field.columns[0].key === null) return "";
-    return Object.fromEntries(field.columns.filter((c) => c.key !== "focus").map((c) => [c.key, c.options ? c.options[0][0] : ""]));
+    return Object.fromEntries(
+      field.columns.filter((c) => !c.optional).map((c) => [c.key, c.options ? c.options[0][0] : c.lines ? [] : ""])
+    );
   };
 
   return h(
@@ -98,7 +113,7 @@ function rows(field, entry, edit, redraw) {
             column(spec, spec.key === null ? item : item?.[spec.key], (value) =>
               change((next) => {
                 if (spec.key === null) next[i] = value;
-                else if (value === "" && !spec.keep && spec.key === "focus") delete next[i][spec.key];
+                else if (spec.optional) put(next[i], spec.key, value);
                 else next[i][spec.key] = value;
               })
             )
@@ -151,14 +166,8 @@ function control(field, entry, doc, collection, edit, redraw) {
       return group(field, entry, edit);
     case "select":
       return labelled(field.label, select(field.options(doc), entry[field.key], write));
-    case "lines": {
-      const node = h("textarea", {
-        rows: 4,
-        oninput: (e) => edit(() => put(entry, field.key, e.target.value.split("\n").map((l) => l.trim()).filter(Boolean))),
-      });
-      node.value = (entry[field.key] ?? []).join("\n");
-      return labelled(field.label, node, "One per line.");
-    }
+    case "lines":
+      return labelled(field.label, linesBox(entry[field.key], (value) => edit(() => put(entry, field.key, value))), "One per line.");
     case "month":
       return labelled(field.label, input({ value: entry[field.key], type: "month", placeholder: "YYYY-MM" }, write));
     case "end": {
@@ -183,4 +192,9 @@ function control(field, entry, doc, collection, edit, redraw) {
 
 export function entryForm({ collection, entry, doc, edit, redraw }) {
   return FIELDS[collection].map((field) => control(field, entry, doc, collection, edit, redraw));
+}
+
+// Fields that live outside the entries: the profile, skills and leadership.
+export function objectForm(fields, object, { doc, edit, redraw }) {
+  return fields.map((field) => control(field, object, doc, "", edit, redraw));
 }

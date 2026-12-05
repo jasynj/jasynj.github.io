@@ -1,7 +1,9 @@
-// The admin screen: a list of entries on the left, the selected one's form on the right.
+// The admin screen. Experience and projects are a list on the left with the selected entry's
+// form on the right; the other tabs are a single form.
 
 import { entryForm, h } from "./form.js";
 import { KINDS, byStartDesc, editEntry, moveProject, newEntry } from "./model.js";
+import { SECTIONS } from "./sections.js";
 import { COLLECTIONS, validate } from "./validate.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -12,17 +14,22 @@ const list = $("[data-list]");
 const editor = $("[data-editor]");
 const buttons = { save: $("[data-save]"), publish: $("[data-publish]"), discard: $("[data-discard]") };
 
-const TITLES = { experience: "Experience", projects: "Projects" };
+const TITLES = {
+  experience: "Experience",
+  projects: "Projects",
+  ...Object.fromEntries(Object.entries(SECTIONS).map(([name, section]) => [name, section.title])),
+};
 
 let draft = null; // what the server holds: revision, changed, outdated, branch
 let doc = null; // what is on screen
 let saved = ""; // the document as last saved
-let locked = new WeakSet(); // entries whose ids are public, so renaming must not change them
+let locked = new WeakSet(); // entries and rows whose ids are public, so renaming must not change them
 let tab = "experience";
 let selected = null;
 let busy = false;
 
 const edited = () => Boolean(doc) && JSON.stringify(doc) !== saved;
+const isList = () => COLLECTIONS.includes(tab);
 const nameOf = (collection, entry) =>
   collection === "projects" ? entry.name || "Untitled project" : [entry.role || "Untitled", entry.org].filter(Boolean).join(" · ");
 
@@ -58,8 +65,10 @@ function load(next) {
   draft = next;
   doc = next.doc;
   saved = JSON.stringify(doc);
-  locked = new WeakSet(COLLECTIONS.flatMap((c) => doc[c].filter((entry) => next.publishedIds[c].includes(entry.id))));
-  selected = doc[tab].find((entry) => entry.id === keep) ?? null;
+  locked = new WeakSet(
+    [...COLLECTIONS, "projectCategories"].flatMap((c) => doc[c].filter((item) => next.publishedIds[c].includes(item.id)))
+  );
+  selected = isList() ? (doc[tab].find((entry) => entry.id === keep) ?? null) : null;
   drawList();
   drawEditor();
 }
@@ -94,11 +103,12 @@ function refresh() {
   }
 
   const box = editor.querySelector("[data-problems]");
-  if (box && selected) {
-    const index = doc[tab].indexOf(selected);
-    const mine = problems.filter((p) => p.collection === tab && p.index === index);
-    box.hidden = !mine.length;
-    box.replaceChildren(h("strong", {}, "To fix before publishing"), h("ul", {}, mine.map((p) => h("li", {}, p.message))));
+  if (!box) return;
+  const index = selected ? doc[tab].indexOf(selected) : undefined;
+  const mine = problems.filter((p) => p.collection === tab && p.index === index);
+  box.hidden = !mine.length;
+  box.replaceChildren(h("strong", {}, "To fix before publishing"), h("ul", {}, mine.map((p) => h("li", {}, p.message))));
+  if (selected) {
     editor.querySelector("[data-id]").textContent = selected.id;
     editor.querySelector("h2").textContent = nameOf(tab, selected);
   }
@@ -144,7 +154,22 @@ function item(entry) {
   return h("li", {}, open, move(-1, "↑", "up"), move(1, "↓", "down"));
 }
 
+// Suggests picture paths already used somewhere in the file.
+function listImagePaths() {
+  const paths = new Set();
+  JSON.stringify(doc, (key, value) => {
+    if ((key === "src" || key === "thumbnail") && value) paths.add(value);
+    return value;
+  });
+  $("#image-paths").replaceChildren(...[...paths].sort().map((path) => h("option", { value: path })));
+}
+
 function drawList() {
+  listImagePaths();
+  list.hidden = !isList();
+  list.parentElement.classList.toggle("single", !isList());
+  if (!isList()) return list.replaceChildren();
+
   const entries = doc[tab];
   const groups =
     tab === "experience"
@@ -171,16 +196,30 @@ function drawList() {
       .filter(([, items]) => items.length)
       .flatMap(([label, items]) => [h("h3", {}, label), h("ul", {}, items.map(item))])
   );
+}
 
-  const paths = new Set();
-  JSON.stringify(doc, (key, value) => {
-    if ((key === "src" || key === "thumbnail") && value) paths.add(value);
-    return value;
-  });
-  $("#image-paths").replaceChildren(...[...paths].sort().map((path) => h("option", { value: path })));
+// Redraws the form after adding, removing or moving something, without losing your place.
+function redraw() {
+  const scroll = scrollY;
+  drawEditor();
+  refresh();
+  scrollTo(0, scroll);
+}
+
+function drawSection() {
+  const edit = (change) => {
+    change();
+    refresh();
+  };
+  editor.replaceChildren(
+    h("h2", {}, TITLES[tab]),
+    h("div", { className: "problems", "data-problems": true, hidden: true }),
+    ...SECTIONS[tab].render({ doc, locked, edit, redraw })
+  );
 }
 
 function drawEditor() {
+  if (!isList()) return drawSection();
   if (!selected) {
     editor.replaceChildren(h("p", { className: "hint" }, "Pick an entry on the left, or add one."));
     return;
@@ -194,12 +233,6 @@ function drawEditor() {
     // Changing type, row or date moves the entry in the list.
     if (entry.kind !== kind || entry.category !== category) drawList();
     refresh();
-  };
-  const redraw = () => {
-    const scroll = scrollY;
-    drawEditor();
-    refresh();
-    scrollTo(0, scroll);
   };
 
   editor.replaceChildren(
@@ -236,7 +269,7 @@ function drawEditor() {
 /* Actions ------------------------------------------------------------------- */
 
 tabs.replaceChildren(
-  ...COLLECTIONS.map((name) =>
+  ...[...COLLECTIONS, ...Object.keys(SECTIONS)].map((name) =>
     h(
       "button",
       {
@@ -268,7 +301,7 @@ buttons.publish.addEventListener("click", () => {
   if (problems.length) {
     const first = problems[0];
     tab = first.collection;
-    choose(doc[tab][first.index]);
+    choose(first.index === undefined ? null : doc[tab][first.index]);
     status.textContent = `Not published. ${problems.length} to fix, starting with: ${first.message}`;
     return;
   }

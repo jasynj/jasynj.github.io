@@ -90,12 +90,61 @@ const CHECKS = {
   },
 };
 
+// The parts of the file that aren't entries. Each names the admin tab it is edited in.
+const SECTIONS = {
+  projectCategories(doc, add) {
+    const seen = new Set();
+    for (const [i, row] of (doc.projectCategories ?? []).entries()) {
+      const name = `Row ${i + 1}`;
+      if (!filled(row.label)) add(`${name} needs a name.`);
+      if (!ID.test(row.id ?? "")) add(`${name}: the id may only use lowercase letters, numbers and hyphens.`);
+      else if (seen.has(row.id)) add(`${name}: another row already uses the id "${row.id}".`);
+      seen.add(row.id);
+    }
+  },
+
+  profile(doc, add) {
+    const profile = doc.profile ?? {};
+    for (const [key, label] of [["photo", "First-screen photo"], ["aboutPhoto", "About photo"]]) {
+      if (profile[key] !== undefined) checkImage(profile[key], label, add);
+    }
+    for (const [key, label] of [["about", "About paragraph"], ["honors", "Honor"]]) {
+      checkList(profile[key], label, add, (item, name) => filled(item) || add(`${name} is empty.`));
+    }
+    checkList(profile.facts, "Key fact", add, (fact, name) => {
+      if (!filled(fact?.label) || !filled(fact?.value)) add(`${name} needs a label and a value.`);
+    });
+    // The About section always prints these four, so a blank one shows as a gap.
+    for (const [key, label] of [["school", "School"], ["degree", "Degree"], ["gpa", "GPA"], ["graduation", "Graduation"]]) {
+      if (!filled(profile.education?.[key])) add(`Education: ${label} is required.`);
+    }
+    checkList(profile.education?.coursework, "Course", add, (item, name) => filled(item) || add(`${name} is empty.`));
+    if (!absent(profile.schedule)) checkUrl(profile.schedule, "Booking link", add);
+  },
+
+  skills(doc, add) {
+    checkList(doc.skills, "Skill group", add, (group, name) => {
+      if (!filled(group?.group)) add(`${name} needs a name.`);
+      // The site stops loading altogether if a group has no list.
+      if (!Array.isArray(group?.items) || !group.items.length || !group.items.every(filled)) add(`${name} needs at least one skill.`);
+    });
+    checkList(doc.leadership, "Leadership role", add, (item, name) => {
+      if (!filled(item?.role) || !filled(item?.org)) add(`${name} needs a role and an organization.`);
+    });
+  },
+};
+
+const SECTION_NAMES = { projectCategories: "Project rows", profile: "Profile", skills: "Skills & leadership" };
+
 export function validate(doc) {
   const problems = [];
+  for (const [collection, check] of Object.entries(SECTIONS)) {
+    check(doc, (message) => problems.push({ collection, where: SECTION_NAMES[collection], message }));
+  }
   for (const collection of COLLECTIONS) {
     const seen = new Set();
     (doc[collection] ?? []).forEach((entry, index) => {
-      const add = (message) => problems.push({ collection, index, id: entry.id, message });
+      const add = (message) => problems.push({ collection, index, where: entry.id, message });
       if (!ID.test(entry.id ?? "")) add("The id may only use lowercase letters, numbers and hyphens.");
       else if (seen.has(entry.id)) add(`Another entry already uses the id "${entry.id}".`);
       seen.add(entry.id);

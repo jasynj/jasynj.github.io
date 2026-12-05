@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FIELDS } from "../public/fields.js";
-import { byStartDesc, editEntry, moveProject, newEntry, slug } from "../public/model.js";
+import { FIELDS, PROFILE_FIELDS, SKILL_FIELDS } from "../public/fields.js";
+import { byStartDesc, editEntry, moveProject, newEntry, newRow, renameRow, slug } from "../public/model.js";
 import { validate } from "../public/validate.js";
 import { keepHidden, published } from "../src/draft.js";
 
@@ -109,4 +109,54 @@ test("projects move within their own row", () => {
   assert.equal(moveProject(projects, projects[0], -1), false);
   assert.equal(moveProject(projects, projects[0], 1), true);
   assert.deepEqual(projects.map((p) => p.id), ["c", "b", "a"]);
+});
+
+test("the forms cover the rest of the file", () => {
+  const keys = (object) => Object.keys(object.properties).sort();
+  const profile = schema.$defs.profile;
+  assert.deepEqual(PROFILE_FIELDS.map((f) => f.key).sort(), keys(profile));
+  const columns = (fields, key) => fields.find((f) => f.key === key).columns.map((c) => c.key).sort();
+  assert.deepEqual(columns(PROFILE_FIELDS, "education"), keys(profile.properties.education));
+  assert.deepEqual(columns(PROFILE_FIELDS, "facts"), keys(profile.properties.facts.items));
+  assert.deepEqual(columns(SKILL_FIELDS, "skills"), keys(schema.properties.skills.items));
+  assert.deepEqual(columns(SKILL_FIELDS, "leadership"), keys(schema.properties.leadership.items));
+  // Experience, projects and their rows have their own screens.
+  const elsewhere = ["experience", "projects", "projectCategories", "profile"];
+  assert.deepEqual(SKILL_FIELDS.map((f) => f.key).sort(), keys(schema).filter((k) => !elsewhere.includes(k)));
+});
+
+test("publishing checks cover the profile, skills, leadership and rows", () => {
+  const cases = {
+    "photo without a path": ["profile", (d) => (d.profile.photo.src = "")],
+    "empty paragraph": ["profile", (d) => d.profile.about.push("")],
+    "fact without a value": ["profile", (d) => (d.profile.facts[0].value = "")],
+    "no GPA": ["profile", (d) => delete d.profile.education.gpa],
+    "unsafe booking link": ["profile", (d) => (d.profile.schedule = "javascript:1")],
+    "skill group without a list": ["skills", (d) => delete d.skills[0].items],
+    "skill group with no skills": ["skills", (d) => (d.skills[0].items = [])],
+    "leadership without an organization": ["skills", (d) => (d.leadership[0].org = "")],
+    "unnamed row": ["projectCategories", (d) => (d.projectCategories[0].label = "")],
+    "duplicate row": ["projectCategories", (d) => d.projectCategories.push({ ...d.projectCategories[4] })],
+  };
+  for (const [name, [section, breakIt]] of Object.entries(cases)) {
+    const doc = content();
+    breakIt(doc);
+    const problems = validate(doc);
+    assert.equal(problems.length, 1, name);
+    assert.equal(problems[0].collection, section, name);
+  }
+});
+
+test("renaming an unpublished row moves its projects; a published row keeps its id", () => {
+  const doc = content();
+  const row = newRow(doc.projectCategories);
+  doc.projectCategories.push(row);
+  doc.projects[0].category = row.id;
+  doc.projects[1].category = row.id;
+  for (const label of ["O", "Open source"]) renameRow(doc, row, label, false);
+  assert.equal(row.id, "open-source");
+  assert.deepEqual([doc.projects[0].category, doc.projects[1].category], ["open-source", "open-source"]);
+
+  renameRow(doc, doc.projectCategories[1], "Freelance", true);
+  assert.equal(doc.projectCategories[1].id, "client");
 });

@@ -1,8 +1,8 @@
 # Portfolio admin, v1 plan
 
-Planned 2026-12-04 on branch `admin`. Phases 1 to 3 are built (3 awaits a try-out); the admin is at
+Planned 2026-12-04 on branch `admin`. Phases 1 to 4 are built and deployed; the admin is at
 `https://portfolio-admin.cjason-canvas.workers.dev` behind Cloudflare Access, and a real publish to
-`admin-test` made a one-line commit. Outside-change detection is covered by tests only. Next: phase 4.
+`admin-test` made a one-line commit. Outside-change detection is covered by tests only. Next: phase 5.
 
 ## Goal
 

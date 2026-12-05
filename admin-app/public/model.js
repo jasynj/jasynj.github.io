@@ -46,6 +46,22 @@ export function newEntry(collection, entries, categories) {
   return entry;
 }
 
+export const newRow = (rows) => ({ id: uniqueId("new-row", rows), label: "" });
+
+// Renames a project row. A row that isn't published yet takes its id from its name, and the
+// projects in it move with it.
+export function renameRow(doc, row, label, locked) {
+  const base = (name) => slug(name) || "new-row";
+  const follows = !locked && new RegExp(`^${base(row.label)}(-\\d+)?$`).test(row.id);
+  row.label = label;
+  if (!follows) return;
+  const old = row.id;
+  row.id = uniqueId(base(label), doc.projectCategories, row);
+  for (const project of doc.projects) {
+    if (project.category === old) project.category = row.id;
+  }
+}
+
 // Newest first, as the site shows it. Entries with no date yet go on top.
 export const byStartDesc = (a, b) => (b.start || "9999").localeCompare(a.start || "9999");
 

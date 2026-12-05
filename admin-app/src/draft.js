@@ -46,13 +46,18 @@ export function checkShape(doc) {
     if (!Array.isArray(doc[key])) throw new Problem(`"${key}" has to be a list.`);
     if (!doc[key].every(isObject)) throw new Problem(`Every item in "${key}" has to be an object.`);
   }
+  for (const key of ["leadership", "skills"]) {
+    if (doc[key] !== undefined && !(Array.isArray(doc[key]) && doc[key].every(isObject))) {
+      throw new Problem(`"${key}" has to be a list of objects.`);
+    }
+  }
   if (new TextEncoder().encode(JSON.stringify(doc)).length > MAX_BYTES) throw new Problem("The content is too large.", 413);
 }
 
 export function createDrafts({ store, github, branch }) {
   const ids = (text) => {
     const doc = JSON.parse(text);
-    return Object.fromEntries(COLLECTIONS.map((key) => [key, doc[key].map((entry) => entry.id)]));
+    return Object.fromEntries([...COLLECTIONS, "projectCategories"].map((key) => [key, doc[key].map((entry) => entry.id)]));
   };
   const view = (row, outdated) => ({
     doc: JSON.parse(row.doc),
@@ -130,7 +135,7 @@ export function createDrafts({ store, github, branch }) {
       const problems = validate(doc);
       if (problems.length) {
         const [first] = problems;
-        throw new Problem(`Not published. ${problems.length} to fix, starting with "${first.id}": ${first.message}`, 422);
+        throw new Problem(`Not published. ${problems.length} to fix, starting with "${first.where}": ${first.message}`, 422);
       }
       const text = serialize(published(doc), row.base_doc);
       const commit = await github.commit({

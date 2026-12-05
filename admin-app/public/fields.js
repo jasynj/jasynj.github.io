@@ -10,7 +10,8 @@ const IMAGE = [
   { key: "src", label: "Path or https URL", keep: false },
   { key: "alt", label: "Description for screen readers", keep: true },
 ];
-const FOCUS = { key: "focus", label: "Focus (x% y%)", placeholder: "50% 50%" };
+const FOCUS = { key: "focus", label: "Focus (x% y%)", placeholder: "50% 50%", optional: true };
+const PICTURE = IMAGE.map((c) => ({ ...c, image: c.key === "src" }));
 
 const LINKS = {
   key: "links",
@@ -75,3 +76,60 @@ export const FIELDS = {
     DEMO,
   ],
 };
+
+// The first screen and About. The site crops neither photo by a focus point, so none is offered.
+export const PROFILE_FIELDS = [
+  { key: "photo", label: "First-screen photo", type: "group", columns: PICTURE },
+  { key: "aboutPhoto", label: "About photo", type: "group", columns: PICTURE },
+  { key: "about", label: "About", type: "rows", add: "Add paragraph", columns: [{ key: null, label: "Paragraph", multiline: true }] },
+  {
+    key: "facts",
+    label: "Key facts (first screen)",
+    type: "rows",
+    add: "Add fact",
+    columns: [
+      { key: "label", label: "Label", placeholder: "Now" },
+      { key: "value", label: "Value" },
+      { key: "detail", label: "Detail (optional)", optional: true },
+    ],
+  },
+  {
+    key: "education",
+    label: "Education",
+    type: "group",
+    columns: [
+      { key: "school", label: "School" },
+      { key: "degree", label: "Degree" },
+      { key: "gpa", label: "GPA" },
+      { key: "graduation", label: "Graduation" },
+      { key: "coursework", label: "Coursework (one per line)", lines: true },
+    ],
+  },
+  { key: "honors", label: "Honors", type: "lines" },
+  text("schedule", "Booking link", { hint: "For “Schedule a meeting”. Empty keeps the link written in index.html." }),
+];
+
+export const SKILL_FIELDS = [
+  {
+    key: "skills",
+    label: "Skill groups",
+    type: "rows",
+    add: "Add group",
+    keepEmpty: true,
+    columns: [
+      { key: "group", label: "Group name" },
+      { key: "items", label: "Skills (one per line)", lines: true },
+    ],
+  },
+  {
+    key: "leadership",
+    label: "Leadership",
+    type: "rows",
+    add: "Add role",
+    keepEmpty: true,
+    columns: [
+      { key: "role", label: "Role" },
+      { key: "org", label: "Organization" },
+    ],
+  },
+];
