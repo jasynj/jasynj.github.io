@@ -3,6 +3,7 @@
 import { changes } from "./changes.js";
 import { PROFILE_FIELDS, SKILL_FIELDS } from "./fields.js";
 import { h, objectForm } from "./form.js";
+import { historyList } from "./history.js";
 import { newRow, renameRow } from "./model.js";
 
 const inRow = (doc, row) => doc.projects.filter((project) => project.category === row.id).length;
@@ -89,4 +90,5 @@ export const SECTIONS = {
   profile: { title: "Profile", render: (context) => objectForm(PROFILE_FIELDS, context.doc.profile, context) },
   skills: { title: "Skills & leadership", render: (context) => objectForm(SKILL_FIELDS, context.doc, context) },
   changes: { title: "Changes", render: changeList },
+  history: { title: "History", render: historyList },
 };

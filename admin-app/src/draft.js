@@ -104,9 +104,44 @@ export function createDrafts({ store, github, branch }) {
     return row;
   }
 
+  // Files a new version points at that aren't published now, waiting to be, or on the branch.
+  async function missingPictures(doc, baseText) {
+    const known = new Set([...picturePaths(JSON.parse(baseText)), ...(await store.uploadPaths())]);
+    const unknown = [...picturePaths(doc)].filter((path) => !known.has(path) && !/^([a-z]+:|\/\/)/i.test(path));
+    if (!unknown.length) return [];
+    const files = await github.listFiles();
+    return unknown.filter((path) => !files.has(path.replace(/^\.?\//, "")));
+  }
+
   return {
     discard,
     upload: (details, data) => saveUpload(store, details, data),
+    history: () => github.history(),
+
+    // Loads an earlier content.json as unpublished changes. Nothing is published here.
+    async restore(sha, revision) {
+      if (!/^[0-9a-f]{40}$/.test(sha)) throw new Problem("That isn't a version id.");
+      const row = await current(revision);
+      const [past, now] = await Promise.all([github.readContent(sha), github.readContent()]);
+      let doc;
+      try {
+        doc = JSON.parse(past.text);
+        checkShape(doc);
+      } catch {
+        throw new Problem("That version uses an older layout of the file, so it can't be loaded.", 422);
+      }
+      const restored = keepHidden(doc, JSON.parse(row.doc));
+      const next = {
+        ...row,
+        doc: serialize(restored, now.text),
+        base_doc: now.text,
+        base_sha: now.sha,
+        revision: crypto.randomUUID(),
+        updated_at: new Date().toISOString(),
+      };
+      await store.replace(next);
+      return { draft: view(next, false), missing: await missingPictures(published(restored), now.text) };
+    },
 
     // Exactly the file that publishing the saved draft would write.
     async previewContent() {
@@ -157,6 +192,10 @@ export function createDrafts({ store, github, branch }) {
         throw new Problem(`Not published. ${problems.length} to fix, starting with "${first.where}": ${first.message}`, 422);
       }
       const out = published(doc);
+      const missing = await missingPictures(out, row.base_doc);
+      if (missing.length) {
+        throw new Problem(`Not published. Files it uses that aren't in the repo: ${missing.length}, starting with ${missing[0]}. Upload again or remove.`, 422);
+      }
       const text = serialize(out, row.base_doc);
       // Only pictures the published file uses go up. A hidden entry's stay in D1.
       const used = picturePaths(out);

@@ -50,6 +50,13 @@ async function fakeGitHub(text) {
       return ok({ content: Buffer.from(found).toString("base64"), sha: await blobSha(found) });
     }
     if (path === "git/ref/heads/admin-test") return ok({ object: { sha: repo.head } });
+    if (path.startsWith("commits?")) {
+      const commit = { message: "content: update\n\nbody", committer: { date: "2026-12-04T10:00:00Z" } };
+      return ok([{ sha: "abc", commit, html_url: "https://github.test/abc" }]);
+    }
+    if (path === "git/trees/admin-test?recursive=1") {
+      return ok({ tree: (repo.branchFiles ?? []).map((file) => ({ path: file, type: "blob" })) });
+    }
     if (method === "GET" && path.startsWith("git/commits/")) {
       return ok({ tree: { sha: await blobSha(repo.files[path.split("/").pop()]) } });
     }
@@ -315,4 +322,79 @@ test("the preview's content is exactly what publishing then writes", async () =>
   const preview = await drafts.previewContent();
   await drafts.publish((await drafts.open()).revision);
   assert.equal(repo.text, preview);
+});
+
+// A GitHub with two versions of content.json, plus the files on the branch.
+async function withHistory(past, { files = [] } = {}) {
+  const old = "a".repeat(40);
+  const context = await setup();
+  context.repo.files[old] = past;
+  context.repo.branchFiles = files;
+  return { ...context, old };
+}
+
+test("restoring loads a past version as unpublished changes, and publishing writes it back", async () => {
+  const older = JSON.parse(realContent);
+  older.projects[0].summary = "The old summary.";
+  const text = serialize(older, realContent);
+  const { drafts, repo, old } = await withHistory(text);
+  const first = await drafts.open();
+
+  const { draft, missing } = await drafts.restore(old, first.revision);
+  assert.deepEqual(missing, []);
+  assert.equal(draft.changed, true);
+  assert.equal(draft.doc.projects[0].summary, "The old summary.");
+  assert.equal(repo.commits.length, 0);
+
+  await drafts.publish(draft.revision);
+  assert.equal(repo.text, text);
+});
+
+test("an entry hidden now stays hidden in a restored version", async () => {
+  const { drafts, old } = await withHistory(realContent);
+  const first = await drafts.open();
+  const [hidden] = first.doc.projects;
+  hidden.hidden = true;
+  hidden.summary = "Unfinished rewrite.";
+  const saved = await drafts.save(first.doc, first.revision);
+
+  const { draft } = await drafts.restore(old, saved.revision);
+  const matches = draft.doc.projects.filter((p) => p.id === hidden.id);
+  assert.deepEqual(matches, [hidden]);
+});
+
+test("a version in an older layout is refused and the draft is left alone", async () => {
+  const { drafts, old } = await withHistory('{"profile":{},"blocks":[]}');
+  const first = await drafts.open();
+  await assert.rejects(drafts.restore(old, first.revision), /older layout/);
+  assert.equal((await drafts.open()).revision, first.revision);
+});
+
+test("restore needs a real version id and the latest draft", async () => {
+  const { drafts, old } = await withHistory(realContent);
+  const first = await drafts.open();
+  await assert.rejects(drafts.restore("main", first.revision), /version id/);
+  await assert.rejects(drafts.restore(old, "stale"), /somewhere else/);
+});
+
+test("pictures that are gone from the branch are reported, and block publishing", async () => {
+  const older = JSON.parse(realContent);
+  older.projects[0].image = { src: "assets/images/long-gone.jpg", alt: "x" };
+  older.projects[1].image = { src: "assets/images/still-here.jpg", alt: "x" };
+  older.projects[2].image = { src: "https://example.test/elsewhere.jpg", alt: "x" };
+  const { drafts, repo, old } = await withHistory(serialize(older, realContent), { files: ["assets/images/still-here.jpg"] });
+  const first = await drafts.open();
+
+  const { draft, missing } = await drafts.restore(old, first.revision);
+  assert.deepEqual(missing, ["assets/images/long-gone.jpg"]);
+  await assert.rejects(drafts.publish(draft.revision), /long-gone\.jpg/);
+  assert.equal(repo.commits.length, 0);
+});
+
+test("history lists the commits to content.json on the branch", async () => {
+  const { drafts, repo } = await setup();
+  assert.deepEqual(await drafts.history(), [
+    { sha: "abc", message: "content: update", date: "2026-12-04T10:00:00Z", url: "https://github.test/abc" },
+  ]);
+  assert.ok(repo.requests.includes("GET commits?sha=admin-test&path=data/content.json&per_page=30"));
 });

@@ -75,6 +75,23 @@ export function createGitHub({ repo, branch, token, fetch: send = (...args) => f
     return { text: decodeBase64(file.content), sha: file.sha };
   }
 
+  // The commits that changed content.json, newest first.
+  async function history() {
+    const commits = await call("GET", `commits?sha=${encodeURIComponent(branch)}&path=${CONTENT_PATH}&per_page=30`);
+    return commits.map(({ sha, commit, html_url }) => ({
+      sha,
+      message: commit.message.split("\n")[0],
+      date: commit.committer.date,
+      url: html_url,
+    }));
+  }
+
+  // Every file path on the branch.
+  async function listFiles() {
+    const { tree } = await call("GET", `git/trees/${encodeURIComponent(branch)}?recursive=1`);
+    return new Set(tree.filter((item) => item.type === "blob").map((item) => item.path));
+  }
+
   async function commit({ files, message, expectedContentSha }) {
     if (!token) throw new Problem("The GitHub token isn't set yet, so publishing is off.", 503);
     const blocked = files.find((file) => !WRITABLE.some((allowed) => allowed.test(file.path)));
@@ -107,5 +124,5 @@ export function createGitHub({ repo, branch, token, fetch: send = (...args) => f
     return { sha: created.sha, url: `https://github.com/${repo}/commit/${created.sha}` };
   }
 
-  return { readContent, readFile, commit };
+  return { readContent, readFile, history, listFiles, commit };
 }

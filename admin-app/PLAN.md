@@ -1,9 +1,9 @@
 # Portfolio admin, v1 plan
 
-Planned 2026-12-04 on branch `admin`. Phases 1 to 6 are built and deployed; the admin is at
-`https://portfolio-admin.cjason-canvas.workers.dev` behind Cloudflare Access, and a real publish to
-`admin-test` made a one-line commit, and a real publish with one picture (1600x1002, 100 KB) worked.
-Outside-change detection is covered by tests only. Next: phase 7.
+Planned 2026-12-04 on branch `admin`. Phases 1 to 7 are built and deployed; the admin is at
+`https://portfolio-admin.cjason-canvas.workers.dev` behind Cloudflare Access. On the real admin, a
+text edit and one picture (1600x1002, 100 KB) have been published to `admin-test`. Outside-change
+detection is covered by tests only. Next: phase 8.
 
 Phase 8 note: switching to `main` starts a fresh draft, and `admin-test` content is not carried over.
 Before switching, ask which test edits are real (the Jarms Delight screenshot may be).
@@ -54,7 +54,8 @@ jasynj.github.io/admin  ── redirect ──▶  Worker on workers.dev
 ### Publish
 
 1. Validate the draft. Block on: a missing required field (the site would silently skip the entry),
-   a bad date, a duplicate id, an unknown project row, an image without an alt field.
+   a bad date, a duplicate id, an unknown project row, an image without an alt field, or a newly
+   referenced file that is neither on the branch nor waiting to be uploaded.
 2. Check that `data/content.json` on GitHub is still the version the draft started from. If not,
    stop, and offer to reload and keep the draft's hidden entries.
 3. Remove hidden entries and the `hidden` flag.
@@ -63,6 +64,12 @@ jasynj.github.io/admin  ── redirect ──▶  Worker on workers.dev
 
 The file keeps its current key order and 2-space formatting, so each commit's diff shows only what
 changed.
+
+### History
+
+The last 30 commits that changed `data/content.json` on the branch. Restore loads one as the draft;
+publishing it is a separate step and makes a new commit. Versions from before the current file layout
+are refused, and files that have since been moved or deleted are reported.
 
 ### Hidden entries
 

@@ -229,7 +229,7 @@ function drawSection() {
   editor.replaceChildren(
     h("h2", {}, TITLES[tab]),
     h("div", { className: "problems", "data-problems": true, hidden: true }),
-    ...SECTIONS[tab].render({ doc, base: draft.base, locked, edit, redraw })
+    ...SECTIONS[tab].render({ doc, base: draft.base, locked, edit, redraw, history: () => api("GET", "/api/history"), restore })
   );
 }
 
@@ -306,6 +306,20 @@ function save() {
   run("Saving…", async () => {
     load(await api("PUT", "/api/draft", { doc, revision: draft.revision }));
     return describe();
+  });
+}
+
+function restore(sha, at) {
+  const lost = edited() ? " Your unsaved edits are lost." : "";
+  if (!confirm(`Load the version from ${at} as your draft? It replaces your unpublished changes; hidden entries are kept.${lost}`)) return;
+  run("Loading…", async () => {
+    const { draft: next, missing } = await api("POST", "/api/history/restore", { sha, revision: draft.revision });
+    load(next);
+    if (!next.changed) return "That version matches what is published.";
+    if (missing.length) {
+      return `Loaded the version from ${at}, but ${missing.length} of its files are no longer in the repo (first: ${missing[0]}). Replace them before publishing.`;
+    }
+    return `Loaded the version from ${at}. Check Changes and Preview site, then Publish.`;
   });
 }
 

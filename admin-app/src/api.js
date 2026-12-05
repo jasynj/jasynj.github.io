@@ -21,6 +21,11 @@ const ROUTES = {
   "POST /api/uploads": async (drafts, request) =>
     drafts.upload(Object.fromEntries(new URL(request.url).searchParams), await request.text()),
   "POST /api/publish": async (drafts, request) => drafts.publish(((await body(request)) ?? {}).revision),
+  "GET /api/history": (drafts) => drafts.history(),
+  "POST /api/history/restore": async (drafts, request) => {
+    const { sha, revision } = (await body(request)) ?? {};
+    return drafts.restore(sha, revision);
+  },
 };
 
 export async function handleApi(request, drafts) {
