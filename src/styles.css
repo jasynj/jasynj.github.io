@@ -18,6 +18,8 @@
     --teal: #1baca6;
     /* brilliant move, board arrow, focus */
     --wash: rgba(27, 172, 166, 0.28);
+    --play: #f5b83d;
+    /* the "Play against me" button only; ink on it is 10.4:1 */
     --hatch: repeating-linear-gradient(135deg, rgba(246, 246, 243, 0.34) 0 1.2px, transparent 1.2px 5px);
 
     --font-display: "Figtree", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
@@ -348,6 +350,54 @@ img {
     font-family: var(--font-mono);
     font-size: 0.75rem;
     color: var(--fg-dim);
+}
+
+.play {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.play-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 0 24px 0 16px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.05rem;
+    background: var(--play);
+    color: var(--ink);
+    border: 1.5px solid var(--play);
+    border-radius: 0;
+    cursor: pointer;
+    transition: background-color 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
+}
+
+.play-button img {
+    transition: transform 0.25s var(--ease-out);
+}
+
+.play-button:hover {
+    background: #ffd06b;
+    border-color: #ffd06b;
+}
+
+.play-button:hover img {
+    transform: translateY(-3px);
+}
+
+.play-button:focus-visible {
+    outline-color: var(--paper);
+}
+
+.play-hint {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--fg-muted);
+    text-align: center;
 }
 
 .hero-info {
@@ -1715,7 +1765,8 @@ html:has(.modal[open]) {
         scroll-behavior: auto;
     }
 
-    .piece {
+    .piece,
+    .play-button img {
         transition: none;
     }
 }
