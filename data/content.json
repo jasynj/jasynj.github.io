@@ -558,7 +558,11 @@
       "context": "",
       "summary": ".",
       "stack": [],
-      "links": []
+      "links": [],
+      "image": {
+        "src": "assets/images/screenshot-2026-12-04-at-7-52-23-pm-ead28d68.jpg",
+        "alt": "Product display page"
+      }
     },
     {
       "id": "cee",
