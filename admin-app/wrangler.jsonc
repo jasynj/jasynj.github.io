@@ -28,7 +28,7 @@
     "POLICY_AUD": "c050f3cabc73290ada870f7a9eda73656f7e8893837c721e048c3769e225d7a9",
     "ALLOWED_EMAIL": "jasoncj.dev@gmail.com",
     "GITHUB_REPO": "jasynj/jasynj.github.io",
-    // The test branch until v1 goes live. The GITHUB_TOKEN secret is set with `wrangler secret put`.
-    "GITHUB_BRANCH": "admin-test"
+    // The live site: publishing is public at once. GITHUB_TOKEN is set with `wrangler secret put`.
+    "GITHUB_BRANCH": "main"
   }
 }

@@ -5,7 +5,7 @@ import { changes } from "../public/changes.js";
 import { createGitHub } from "../src/github.js";
 import { handlePreview, previewHeaders } from "../src/preview.js";
 
-const content = () => JSON.parse(readFileSync(new URL("../../data/content.json", import.meta.url), "utf8"));
+const content = () => JSON.parse(readFileSync(new URL("./fixtures/content.json", import.meta.url), "utf8"));
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
 
 function setup() {

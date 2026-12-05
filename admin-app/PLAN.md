@@ -1,12 +1,10 @@
 # Portfolio admin, v1 plan
 
-Planned 2026-12-04 on branch `admin`. Phases 1 to 7 are built and deployed; the admin is at
-`https://portfolio-admin.cjason-canvas.workers.dev` behind Cloudflare Access. On the real admin, a
-text edit and one picture (1600x1002, 100 KB) have been published to `admin-test`. Outside-change
-detection is covered by tests only. Next: phase 8.
-
-Phase 8 note: switching to `main` starts a fresh draft, and `admin-test` content is not carried over.
-Before switching, ask which test edits are real (the Jarms Delight screenshot may be).
+Planned and built 2026-12-04. All 8 phases are done: v1 publishes to `main`. The admin is at
+`jasynj.github.io/admin`, which redirects to `https://portfolio-admin.cjason-canvas.workers.dev`
+behind Cloudflare Access. Before go-live, a text edit and one picture (1600x1002, 100 KB) were
+published from the real admin to the `admin-test` branch. Outside-change detection is covered by
+tests only. Using it: `README.md`.
 
 ## Goal
 

@@ -1,0 +1,3 @@
+# GitHub Pages builds this repo with Jekyll. Keep the admin's source off the site.
+exclude:
+  - admin-app

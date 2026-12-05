@@ -8,7 +8,7 @@ import { createDrafts, serialize } from "../src/draft.js";
 import { blobSha, createGitHub } from "../src/github.js";
 import { createStore } from "../src/store.js";
 
-const realContent = readFileSync(new URL("../../data/content.json", import.meta.url), "utf8");
+const realContent = readFileSync(new URL("./fixtures/content.json", import.meta.url), "utf8");
 
 // The real store and SQL, on an in-memory SQLite that answers like D1.
 function memoryStore() {

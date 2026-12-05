@@ -7,7 +7,8 @@ import { validate } from "../public/validate.js";
 import { keepHidden, published } from "../src/draft.js";
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
-const content = () => read("../../data/content.json");
+// A frozen copy, so publishing from the admin can't break the tests.
+const content = () => read("./fixtures/content.json");
 const schema = read("../../data/schema.json");
 
 test("the forms cover every field in the schema", () => {
