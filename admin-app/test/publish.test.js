@@ -203,3 +203,40 @@ test("the API answers with the draft, and with a readable error", async () => {
   assert.equal(stale.status, 409);
   assert.match((await stale.json()).error, /Reload/);
 });
+
+test("hiding an entry removes it from the site but keeps it through publish and discard", async () => {
+  const { drafts, repo } = await setup();
+  const first = await drafts.open();
+  first.doc.projects[1].hidden = true;
+  const saved = await drafts.save(first.doc, first.revision);
+  assert.equal(saved.changed, true);
+
+  const { draft } = await drafts.publish(saved.revision);
+  assert.ok(!repo.text.includes('"fitsync"') && !repo.text.includes('"hidden"'));
+  assert.equal(draft.changed, false);
+  assert.equal(draft.doc.projects[1].id, "fitsync");
+
+  repo.editOutside(repo.text.replace('"May 2028"', '"May 2027"'));
+  const followed = await drafts.open();
+  assert.equal(followed.doc.profile.education.graduation, "May 2027");
+  assert.equal(followed.doc.projects[1].hidden, true);
+  assert.equal((await drafts.discard()).doc.projects[1].hidden, true);
+});
+
+test("a new hidden entry is saved without anything to publish", async () => {
+  const { drafts } = await setup();
+  const { doc, revision } = await drafts.open();
+  doc.projects.push({ id: "later", hidden: true });
+  const saved = await drafts.save(doc, revision);
+  assert.equal(saved.changed, false);
+  assert.equal((await drafts.publish(saved.revision)).commit, null);
+});
+
+test("an entry the site would drop is saved but not published", async () => {
+  const { drafts, repo } = await setup();
+  const { doc, revision } = await drafts.open();
+  doc.projects[0].summary = "";
+  const saved = await drafts.save(doc, revision);
+  await assert.rejects(drafts.publish(saved.revision), { status: 422 });
+  assert.equal(repo.commits.length, 0);
+});

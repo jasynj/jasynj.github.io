@@ -1,33 +1,32 @@
-// A stopgap screen: the draft as raw JSON. The forms replace the text box.
+// The admin screen: a list of entries on the left, the selected one's form on the right.
+
+import { entryForm, h } from "./form.js";
+import { KINDS, byStartDesc, editEntry, moveProject, newEntry } from "./model.js";
+import { COLLECTIONS, validate } from "./validate.js";
 
 const $ = (selector) => document.querySelector(selector);
 const who = $("[data-who]");
-const box = $("[data-doc]");
-const buttons = { save: $("[data-save]"), publish: $("[data-publish]"), discard: $("[data-discard]") };
 const status = $("[data-status]");
+const tabs = $("[data-tabs]");
+const list = $("[data-list]");
+const editor = $("[data-editor]");
+const buttons = { save: $("[data-save]"), publish: $("[data-publish]"), discard: $("[data-discard]") };
 
-let draft = null;
-let saved = "";
+const TITLES = { experience: "Experience", projects: "Projects" };
+
+let draft = null; // what the server holds: revision, changed, outdated, branch
+let doc = null; // what is on screen
+let saved = ""; // the document as last saved
+let locked = new WeakSet(); // entries whose ids are public, so renaming must not change them
+let tab = "experience";
+let selected = null;
 let busy = false;
 
-function refresh() {
-  const edited = box.value !== saved;
-  box.disabled = busy || !draft;
-  buttons.save.disabled = busy || !draft || !edited;
-  buttons.publish.disabled = busy || !draft || edited || !draft.changed;
-  buttons.discard.disabled = busy;
-}
+const edited = () => Boolean(doc) && JSON.stringify(doc) !== saved;
+const nameOf = (collection, entry) =>
+  collection === "projects" ? entry.name || "Untitled project" : [entry.role || "Untitled", entry.org].filter(Boolean).join(" · ");
 
-function show(next) {
-  draft = next;
-  saved = JSON.stringify(next.doc, null, 2);
-  box.value = saved;
-}
-
-function describe() {
-  if (draft.outdated) return "The site's content changed outside the admin. Discard the draft before publishing.";
-  return draft.changed ? "Saved draft with unpublished changes." : "Matches what is published.";
-}
+/* Server -------------------------------------------------------------------- */
 
 async function api(method, path, body) {
   const res = await fetch(path, {
@@ -53,46 +52,257 @@ async function run(message, task) {
   refresh();
 }
 
-box.addEventListener("input", refresh);
+// Takes the server's copy, keeping you on the same entry.
+function load(next) {
+  const keep = selected?.id;
+  draft = next;
+  doc = next.doc;
+  saved = JSON.stringify(doc);
+  locked = new WeakSet(COLLECTIONS.flatMap((c) => doc[c].filter((entry) => next.publishedIds[c].includes(entry.id))));
+  selected = doc[tab].find((entry) => entry.id === keep) ?? null;
+  drawList();
+  drawEditor();
+}
 
-buttons.save.addEventListener("click", () =>
-  run("Saving…", async () => {
-    let doc;
-    try {
-      doc = JSON.parse(box.value);
-    } catch (error) {
-      throw new Error(`Not saved. ${error.message}`);
-    }
-    show(await api("PUT", "/api/draft", { doc, revision: draft.revision }));
-    return describe();
-  })
+function describe() {
+  if (draft.outdated) return "The site's content changed outside the admin. Discard the draft before publishing.";
+  return draft.changed ? "Saved draft with unpublished changes." : "Matches what is published.";
+}
+
+/* Screen -------------------------------------------------------------------- */
+
+// Buttons and problem markers, after any change.
+function refresh() {
+  buttons.save.disabled = busy || !edited();
+  buttons.publish.disabled = busy || !draft || edited() || !draft.changed;
+  buttons.discard.disabled = busy;
+  for (const section of [tabs, list, editor]) section.inert = busy;
+  if (!doc) return;
+
+  const problems = validate(doc);
+  for (const button of tabs.children) {
+    const count = problems.filter((p) => p.collection === button.dataset.tab).length;
+    button.setAttribute("aria-pressed", String(button.dataset.tab === tab));
+    button.textContent = TITLES[button.dataset.tab] + (count ? ` (${count} to fix)` : "");
+  }
+  for (const button of list.querySelectorAll("[data-index]")) {
+    const index = Number(button.dataset.index);
+    const entry = doc[tab][index];
+    button.querySelector(".name").textContent = nameOf(tab, entry);
+    const notes = [tab === "experience" && entry.start, entry.hidden && "Hidden", problems.some((p) => p.collection === tab && p.index === index) && "Needs fixing"];
+    button.querySelector(".note").textContent = notes.filter(Boolean).join(" · ");
+  }
+
+  const box = editor.querySelector("[data-problems]");
+  if (box && selected) {
+    const index = doc[tab].indexOf(selected);
+    const mine = problems.filter((p) => p.collection === tab && p.index === index);
+    box.hidden = !mine.length;
+    box.replaceChildren(h("strong", {}, "To fix before publishing"), h("ul", {}, mine.map((p) => h("li", {}, p.message))));
+    editor.querySelector("[data-id]").textContent = selected.id;
+    editor.querySelector("h2").textContent = nameOf(tab, selected);
+  }
+}
+
+function choose(entry) {
+  selected = entry;
+  drawList();
+  drawEditor();
+  refresh();
+  list.querySelector("[aria-current]")?.focus({ preventScroll: true });
+  // Picking from far down the list would otherwise leave the form off screen.
+  if (editor.getBoundingClientRect().top < 0) scrollTo(0, 0);
+}
+
+function item(entry) {
+  const index = doc[tab].indexOf(entry);
+  const open = h(
+    "button",
+    { type: "button", className: "entry", "data-index": index, ariaCurrent: entry === selected ? "true" : null, onclick: () => choose(entry) },
+    h("span", { className: "name" }),
+    h("span", { className: "note" })
+  );
+  if (tab !== "projects") return h("li", {}, open);
+
+  const move = (step, arrow, direction) =>
+    h(
+      "button",
+      {
+        type: "button",
+        "data-step": step,
+        ariaLabel: `Move ${nameOf(tab, entry)} ${direction}`,
+        onclick: () => {
+          if (moveProject(doc.projects, entry, step)) {
+            drawList();
+            refresh();
+            list.querySelector(`[data-index="${doc.projects.indexOf(entry)}"] ~ [data-step="${step}"]`)?.focus();
+          }
+        },
+      },
+      arrow
+    );
+  return h("li", {}, open, move(-1, "↑", "up"), move(1, "↓", "down"));
+}
+
+function drawList() {
+  const entries = doc[tab];
+  const groups =
+    tab === "experience"
+      ? KINDS.map(([kind, label]) => [label, entries.filter((e) => e.kind === kind).sort(byStartDesc)])
+      : doc.projectCategories.map((c) => [c.label, entries.filter((e) => e.category === c.id)]);
+  const grouped = new Set(groups.flatMap(([, items]) => items));
+  groups.push(["Other", entries.filter((e) => !grouped.has(e))]);
+
+  list.replaceChildren(
+    h(
+      "button",
+      {
+        type: "button",
+        onclick: () => {
+          const entry = newEntry(tab, doc[tab], doc.projectCategories);
+          doc[tab].push(entry);
+          choose(entry);
+          editor.querySelector("input")?.focus();
+        },
+      },
+      tab === "experience" ? "Add experience" : "Add project"
+    ),
+    ...groups
+      .filter(([, items]) => items.length)
+      .flatMap(([label, items]) => [h("h3", {}, label), h("ul", {}, items.map(item))])
+  );
+
+  const paths = new Set();
+  JSON.stringify(doc, (key, value) => {
+    if ((key === "src" || key === "thumbnail") && value) paths.add(value);
+    return value;
+  });
+  $("#image-paths").replaceChildren(...[...paths].sort().map((path) => h("option", { value: path })));
+}
+
+function drawEditor() {
+  if (!selected) {
+    editor.replaceChildren(h("p", { className: "hint" }, "Pick an entry on the left, or add one."));
+    return;
+  }
+  const entry = selected;
+  const collection = tab;
+  const wasLocked = locked.has(entry);
+  const edit = (change) => {
+    const { kind, category } = entry;
+    editEntry(collection, entry, doc[collection], wasLocked, change);
+    // Changing type, row or date moves the entry in the list.
+    if (entry.kind !== kind || entry.category !== category) drawList();
+    refresh();
+  };
+  const redraw = () => {
+    const scroll = scrollY;
+    drawEditor();
+    refresh();
+    scrollTo(0, scroll);
+  };
+
+  editor.replaceChildren(
+    h("h2", {}),
+    h("p", { className: "hint" }, "Id: ", h("code", { "data-id": true }), wasLocked ? " (locked: links use it)" : " (follows the name until published)"),
+    h(
+      "label",
+      { className: "check" },
+      h("input", {
+        type: "checkbox",
+        checked: Boolean(entry.hidden),
+        onchange: (e) => edit(() => (e.target.checked ? (entry.hidden = true) : delete entry.hidden)),
+      }),
+      "Hidden: kept here, left off the site"
+    ),
+    h("div", { className: "problems", "data-problems": true, hidden: true }),
+    ...entryForm({ collection, entry, doc, edit, redraw }),
+    h(
+      "button",
+      {
+        type: "button",
+        className: "delete",
+        onclick: () => {
+          if (!confirm(`Delete "${nameOf(collection, entry)}" from the draft?`)) return;
+          doc[collection].splice(doc[collection].indexOf(entry), 1);
+          choose(null);
+        },
+      },
+      "Delete entry"
+    )
+  );
+}
+
+/* Actions ------------------------------------------------------------------- */
+
+tabs.replaceChildren(
+  ...COLLECTIONS.map((name) =>
+    h(
+      "button",
+      {
+        type: "button",
+        "data-tab": name,
+        onclick: () => {
+          if (!doc) return;
+          tab = name;
+          choose(null);
+        },
+      },
+      TITLES[name]
+    )
+  )
 );
 
+function save() {
+  if (buttons.save.disabled) return;
+  run("Saving…", async () => {
+    load(await api("PUT", "/api/draft", { doc, revision: draft.revision }));
+    return describe();
+  });
+}
+
+buttons.save.addEventListener("click", save);
+
 buttons.publish.addEventListener("click", () => {
+  const problems = validate(doc);
+  if (problems.length) {
+    const first = problems[0];
+    tab = first.collection;
+    choose(doc[tab][first.index]);
+    status.textContent = `Not published. ${problems.length} to fix, starting with: ${first.message}`;
+    return;
+  }
   if (!confirm(`Publish the draft to the "${draft.branch}" branch?`)) return;
   run("Publishing…", async () => {
     const result = await api("POST", "/api/publish", { revision: draft.revision });
-    show(result.draft);
+    load(result.draft);
     return result.commit ? `Published: ${result.commit.url}` : "Nothing to publish.";
   });
 });
 
 buttons.discard.addEventListener("click", () => {
-  if (!confirm("Throw away the draft and load what is published?")) return;
+  if (!confirm("Throw away unpublished changes and load what is published? Hidden entries are kept.")) return;
   run("Loading…", async () => {
-    show(await api("POST", "/api/draft/discard"));
+    load(await api("POST", "/api/draft/discard"));
     return describe();
   });
 });
 
+addEventListener("keydown", (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key === "s") {
+    event.preventDefault();
+    save();
+  }
+});
+
 addEventListener("beforeunload", (event) => {
-  if (draft && box.value !== saved) event.preventDefault();
+  if (edited()) event.preventDefault();
 });
 
 run("Loading…", async () => {
   const { email } = await api("GET", "/api/me");
   who.textContent = `Signed in as ${email}`;
-  show(await api("GET", "/api/draft"));
+  load(await api("GET", "/api/draft"));
   who.textContent += ` · publishes to ${draft.branch}`;
   return describe();
 });

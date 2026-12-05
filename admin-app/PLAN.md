@@ -1,8 +1,8 @@
 # Portfolio admin, v1 plan
 
-Planned 2026-12-04 on branch `admin`. Phases 1 and 2 are done: the admin is live at
+Planned 2026-12-04 on branch `admin`. Phases 1 to 3 are built (3 awaits a try-out); the admin is at
 `https://portfolio-admin.cjason-canvas.workers.dev` behind Cloudflare Access, and a real publish to
-`admin-test` made a one-line commit. Outside-change detection is covered by tests only. Next: phase 3.
+`admin-test` made a one-line commit. Outside-change detection is covered by tests only. Next: phase 4.
 
 ## Goal
 
@@ -62,7 +62,8 @@ changed.
 
 ### Hidden entries
 
-They live only in the D1 draft, never in a new publish. They survive reload, discard and restore.
+They live only in the D1 draft, never in a new publish, so they may be left unfinished (only the id
+is checked). They survive reload, discard and restore.
 If a restored version contains an entry that is hidden now, it stays hidden. Anything published
 before it was hidden remains visible in the public git history, images included.
 
@@ -79,8 +80,8 @@ pending images. The real renderers draw it, so there is no second copy to keep i
 
 ### Ids
 
-Generated from the name when an entry is created, then locked, because `#exp-<id>` and
-`#project-<id>` links depend on them.
+Generated from the name (organization and year for experience). They follow the name until the
+entry is first published, then lock, because `#exp-<id>` and `#project-<id>` links depend on them.
 
 ## Security
 

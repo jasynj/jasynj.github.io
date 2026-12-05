@@ -9,19 +9,26 @@
   <script type="module" src="/admin.js"></script>
 </head>
 <body>
-  <main>
-    <h1>Portfolio admin</h1>
-    <p class="who" data-who>Checking sign-in…</p>
-
-    <label for="doc">Draft of content.json</label>
-    <textarea id="doc" data-doc spellcheck="false" disabled></textarea>
-
+  <header class="bar">
+    <div>
+      <h1>Portfolio admin</h1>
+      <p class="who" data-who>Checking sign-in…</p>
+    </div>
     <div class="actions">
       <button type="button" data-save disabled>Save draft</button>
       <button type="button" data-publish disabled>Publish</button>
-      <button type="button" data-discard disabled>Discard draft</button>
+      <button type="button" data-discard disabled>Discard changes</button>
     </div>
     <p class="status" data-status role="status"></p>
+  </header>
+
+  <main>
+    <nav class="tabs" data-tabs aria-label="Sections"></nav>
+    <div class="columns">
+      <aside class="list" data-list></aside>
+      <section class="editor" data-editor aria-label="Entry"></section>
+    </div>
   </main>
+  <datalist id="image-paths"></datalist>
 </body>
 </html>

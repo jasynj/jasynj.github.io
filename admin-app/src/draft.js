@@ -3,6 +3,7 @@
 
 import { Problem } from "./errors.js";
 import { CONTENT_PATH, blobSha } from "./github.js";
+import { COLLECTIONS, validate } from "../public/validate.js";
 
 const MAX_BYTES = 1_000_000;
 
@@ -11,10 +12,32 @@ export function serialize(doc, previous) {
   return JSON.stringify(doc, null, 2) + (previous.endsWith("\n") ? "\n" : "");
 }
 
-const compact = (text) => JSON.stringify(JSON.parse(text));
-const hasChanges = (row) => compact(row.doc) !== compact(row.base_doc);
+// What goes to the site: the draft without hidden entries or the hidden flag.
+export function published(doc) {
+  const next = { ...doc };
+  for (const key of COLLECTIONS) {
+    next[key] = doc[key].filter((entry) => !entry.hidden).map(({ hidden, ...entry }) => entry);
+  }
+  return next;
+}
 
-// Enough to keep a broken document away from the site. Field-by-field checks come with the editors.
+// Hidden entries exist only in the draft, so they are carried onto whatever is loaded from the
+// repo, in their old places. One that is also in the repo stays hidden.
+export function keepHidden(fresh, old) {
+  const next = { ...fresh };
+  for (const key of COLLECTIONS) {
+    const hidden = old[key].map((entry, index) => ({ entry, index })).filter(({ entry }) => entry.hidden);
+    const list = fresh[key].filter((entry) => !hidden.some((h) => h.entry.id === entry.id));
+    for (const { entry, index } of hidden) list.splice(index, 0, entry);
+    next[key] = list;
+  }
+  return next;
+}
+
+const compact = (text) => JSON.stringify(JSON.parse(text));
+const hasChanges = (row) => JSON.stringify(published(JSON.parse(row.doc))) !== compact(row.base_doc);
+
+// Enough to keep the draft usable. Field-by-field checks (validate.js) run before publishing.
 export function checkShape(doc) {
   const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   if (!isObject(doc)) throw new Problem("The content has to be a JSON object.");
@@ -27,8 +50,13 @@ export function checkShape(doc) {
 }
 
 export function createDrafts({ store, github, branch }) {
+  const ids = (text) => {
+    const doc = JSON.parse(text);
+    return Object.fromEntries(COLLECTIONS.map((key) => [key, doc[key].map((entry) => entry.id)]));
+  };
   const view = (row, outdated) => ({
     doc: JSON.parse(row.doc),
+    publishedIds: ids(row.base_doc),
     revision: row.revision,
     updatedAt: row.updated_at,
     changed: hasChanges(row),
@@ -39,9 +67,12 @@ export function createDrafts({ store, github, branch }) {
   // Starts the draft over from what is in the repo.
   async function discard() {
     const { text, sha } = await github.readContent();
+    const old = await store.get();
+    const doc =
+      old?.branch === branch ? serialize(keepHidden(JSON.parse(text), JSON.parse(old.doc)), text) : text;
     const row = {
       branch,
-      doc: text,
+      doc,
       base_doc: text,
       base_sha: sha,
       revision: crypto.randomUUID(),
@@ -96,13 +127,19 @@ export function createDrafts({ store, github, branch }) {
 
       const doc = JSON.parse(row.doc);
       checkShape(doc);
-      const text = serialize(doc, row.base_doc);
+      const problems = validate(doc);
+      if (problems.length) {
+        const [first] = problems;
+        throw new Problem(`Not published. ${problems.length} to fix, starting with "${first.id}": ${first.message}`, 422);
+      }
+      const text = serialize(published(doc), row.base_doc);
       const commit = await github.commit({
         files: [{ path: CONTENT_PATH, content: text }],
         message: "content: update from the admin",
         expectedContentSha: row.base_sha,
       });
-      const next = { ...row, doc: text, base_doc: text, base_sha: await blobSha(text) };
+      // The draft keeps its hidden entries; only the starting point moves.
+      const next = { ...row, base_doc: text, base_sha: await blobSha(text) };
       await store.replace(next);
       return { commit, draft: view(next, false) };
     },
