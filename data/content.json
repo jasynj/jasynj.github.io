@@ -493,9 +493,21 @@
       "name": "Meta Project",
       "category": "internship",
       "context": "2026",
-      "summary": "Details coming soon.",
-      "stack": [],
-      "links": []
+      "summary": "Monitoring and alerting for privacy-policy violations in Messenger's data flows. A daily scoring pipeline ranks tens of thousands of blocked flows by risk, a dashboard turns that ranking into a priority queue, and a real-time detector alerts the owning team within 30 minutes of a new regression.",
+      "stack": [
+        "Hack",
+        "React",
+        "GraphQL",
+        "SQL",
+        "Presto",
+        "Python"
+      ],
+      "links": [],
+      "demo": {
+        "url": "https://drive.google.com/file/d/1aQEFCY2bfJo_Em4FPCGnYRHw-wy9Pqgm/view?usp=sharing",
+        "label": "Watch the demo"
+      },
+      "outcome": "Shipped all 3 milestones plus 4 stretch goals in 12 weeks\nBuilt a five-signal scoring model that ranks tens of thousands of daily violations down to the top ~10\nBuilt a priority dashboard with diff attribution, AI-suggested fixes, snooze, and a toggle for a second enforcement system\nBuilt a real-time detector that alerts the owning team and its oncall chat every 30 minutes, with fail-open state and a dead-man's switch\nResolved team ownership offline for a SEV task, so alerts reach the right people\nCut flow lookup load times from 15-72s to about 6.5s by fixing a key bug, an N+1 query, and moving reads to a key-value store"
     },
     {
       "id": "fitsync",
@@ -522,7 +534,8 @@
       ],
       "demo": {
         "url": "https://drive.google.com/file/d/1QON0dgxbo0ca86QO6RZ8gR4pN-f9gRTN/view?usp=sharing",
-        "label": "Watch the demo"
+        "label": "Watch the demo",
+        "thumbnail": "assets/images/screenshot-2026-12-09-at-10-35-44-pm-a16a4376.jpg"
       },
       "category": "internship"
     },
