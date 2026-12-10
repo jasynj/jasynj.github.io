@@ -472,9 +472,16 @@
       "start": "2026-08",
       "end": "2026-11",
       "team": "Legal",
+      "summary": "Analyzed how Virginia law applies to facial recognition for retail loss prevention, and recommended a policy fix to Home Depot Legal leadership.",
+      "highlights": [
+        "Researched the Biometrics & Facial Recognition lane with Virginia as the required state, tracing statutes to Home Depot's published practices and sorting verified facts from inference.",
+        "Built a preventive case around how Home Depot discloses facial recognition for loss prevention but publishes no limits on how a match is used, measured against Lowe's, Wegmans, Connecticut and the FTC's Rite Aid order.",
+        "Recommended \"Lead, Not Proof\": a published policy plus internal match review before any detention decision.",
+        "Selected as a finalist to present live to Home Depot Legal leadership."
+      ],
       "media": [
         {
-          "src": "https://drive.google.com/file/d/1KKZIpE-ICaqidxWv6HGVMgw_rcbUJjJg/view?usp=sharing",
+          "src": "assets/images/acc_homedepot.jpg",
           "alt": "Chimdinma Jason - Legal Emerging Tech Regulations Externship Certificate"
         }
       ],
