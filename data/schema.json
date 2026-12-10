@@ -310,6 +310,10 @@
         "demo": {
           "$ref": "#/$defs/demo"
         },
+        "noDemoLabel": {
+          "type": "string",
+          "description": "Small label on the card and in the details when there is no demo video, e.g. \"Demo coming soon\". Empty shows none."
+        },
         "category": {
           "type": "string",
           "description": "id of one of projectCategories; decides the row. An unknown id goes to \"Other projects\"."

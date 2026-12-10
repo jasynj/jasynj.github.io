@@ -592,7 +592,8 @@
       "image": {
         "src": "assets/images/flixster.jpg",
         "alt": "Flixster movie grid"
-      }
+      },
+      "noDemoLabel": "Check out the live site"
     },
     {
       "id": "jarms-delight",
@@ -634,7 +635,8 @@
       "image": {
         "src": "assets/images/cee.jpg",
         "alt": "Craig Events & Entertainments website home page"
-      }
+      },
+      "noDemoLabel": "Check out the live site"
     },
     {
       "id": "safelink",
@@ -753,7 +755,8 @@
       "image": {
         "src": "assets/images/visioncare.jpg",
         "alt": "VisionCare vision test screen"
-      }
+      },
+      "noDemoLabel": "Demo coming soon"
     }
   ],
   "leadership": [

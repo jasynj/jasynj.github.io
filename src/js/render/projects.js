@@ -6,7 +6,6 @@ import { registerDetails } from "../modal.js";
 import { linkButtons } from "./shared.js";
 import { thumbnail, stage } from "./media.js";
 
-const NO_DEMO = "Demo coming soon";
 const keyOf = (project) => `project-${project.id}`;
 
 function groupByCategory(projects, categories) {
@@ -19,12 +18,12 @@ function groupByCategory(projects, categories) {
 
 function card(project, category) {
   return html`<button type="button" class="reel-card" data-detail="${keyOf(project)}" aria-haspopup="dialog">
-    ${thumbnail({ demo: project.demo, image: project.image, note: NO_DEMO })}
+    ${thumbnail({ demo: project.demo, image: project.image, note: project.noDemoLabel })}
     <span class="reel-body">
       <span class="reel-name">${project.name}</span>
       <span class="reel-sub">${category}${project.context ? html` · ${project.context}` : ""}</span>
       ${project.stack.length ? html`<span class="tag-list">${project.stack.slice(0, 3).map((s) => html`<span class="tag">${s}</span>`)}</span>` : ""}
-      <span class="visually-hidden">${project.demo ? "Has a demo" : NO_DEMO}</span>
+      ${project.demo || project.noDemoLabel ? html`<span class="visually-hidden">${project.demo ? "Has a demo" : project.noDemoLabel}</span>` : ""}
     </span>
   </button>`;
 }
@@ -44,7 +43,7 @@ function row({ label, items }) {
 
 function details(project, category) {
   const links = linkButtons(project.links, project.name);
-  return html`${stage({ demo: project.demo, image: project.image, note: NO_DEMO, title: project.name })}
+  return html`${stage({ demo: project.demo, image: project.image, note: project.noDemoLabel, title: project.name })}
     <div class="detail">
       <h2 class="detail-title" id="detail-title">${project.name}</h2>
       <p class="detail-context">${category}${project.context ? html` · ${project.context}` : ""}</p>
