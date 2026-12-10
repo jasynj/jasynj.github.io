@@ -463,6 +463,27 @@
         "Tutored 50+ students in introductory Python: variables, loops, functions, file handling, and basic OOP.",
         "Led lab sessions and group problem-solving on algorithms, data structures, and exam preparation."
       ]
+    },
+    {
+      "id": "home-depot-2026",
+      "kind": "program",
+      "role": "Emerging Tech Regulations Externship",
+      "org": "Home Depot",
+      "start": "2026-08",
+      "end": "2026-11",
+      "team": "Legal",
+      "media": [
+        {
+          "src": "https://drive.google.com/file/d/1KKZIpE-ICaqidxWv6HGVMgw_rcbUJjJg/view?usp=sharing",
+          "alt": "Chimdinma Jason - Legal Emerging Tech Regulations Externship Certificate"
+        }
+      ],
+      "logos": [
+        {
+          "src": "assets/logos/thd-logo-2a5205aa.png",
+          "alt": ""
+        }
+      ]
     }
   ],
   "projectCategories": [
@@ -496,13 +517,18 @@
       "summary": "Monitoring and alerting for privacy-policy violations in Messenger's data flows. A daily scoring pipeline ranks tens of thousands of blocked flows by risk, a dashboard turns that ranking into a priority queue, and a real-time detector alerts the owning team within 30 minutes of a new regression.",
       "stack": [
         "Hack",
-        "React",
+        "Python",
         "GraphQL",
         "SQL",
-        "Presto",
-        "Python"
+        "React",
+        "Presto"
       ],
-      "links": [],
+      "links": [
+        {
+          "kind": "live",
+          "url": "https://claude.ai/artifact/Rp1XvS7dqc1Fd3wu65tdyh"
+        }
+      ],
       "demo": {
         "url": "https://drive.google.com/file/d/1aQEFCY2bfJo_Em4FPCGnYRHw-wy9Pqgm/view?usp=sharing",
         "label": "Watch the demo"
@@ -516,10 +542,14 @@
       "summary": "A fitness tracker for logging meals and workouts and visualizing nutrition and calorie output, powered by real food and exercise data.",
       "outcome": "LLM-generated workout plans, WebSocket sync, and dual auth (Firebase + JWT); presented to Meta leadership.",
       "stack": [
+        "React",
+        "RAG",
+        "Websockets",
         "PostgreSQL",
         "Express",
-        "React",
         "Node.js",
+        "Prisma ORM",
+        "Gemini API",
         "Nutritionix API"
       ],
       "links": [
@@ -533,7 +563,7 @@
         }
       ],
       "demo": {
-        "url": "https://drive.google.com/file/d/1QON0dgxbo0ca86QO6RZ8gR4pN-f9gRTN/view?usp=sharing",
+        "url": "https://drive.google.com/file/d/10MU0w4jJDaB7ceu2FI60HFIE7ntp8Gqb/view?usp=sharing",
         "label": "Watch the demo",
         "thumbnail": "assets/images/screenshot-2026-12-09-at-10-35-44-pm-a16a4376.jpg"
       },
@@ -582,7 +612,7 @@
       "name": "Craig Events & Entertainments",
       "context": "Live at craigevents.com",
       "summary": "A production website for a full-service event planning company in Grambling, LA — services, gallery, testimonials, and a multi-step conditional booking inquiry form.",
-      "outcome": "43+ inquiries from real customers since launch; the client's primary lead funnel.",
+      "outcome": "90+ inquiries from real customers since launch; the client's primary lead funnel.",
       "stack": [
         "React",
         "Next.js",
