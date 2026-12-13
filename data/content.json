@@ -665,7 +665,8 @@
       ],
       "demo": {
         "url": "https://drive.google.com/file/d/1NERRWlmI9y4MUIeZkthxVVJ_q_TGSkhf/view?usp=sharing",
-        "label": "Watch the demo"
+        "label": "Watch the demo",
+        "thumbnail": "assets/images/jpeg-image-c378547c.jpg"
       },
       "category": "hackathon"
     },
