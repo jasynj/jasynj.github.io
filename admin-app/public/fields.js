@@ -70,6 +70,7 @@ export const FIELDS = {
     text("context", "Context", { hint: "Short label under the name, e.g. “Client work · Live”." }),
     area("summary", "Summary"),
     area("outcome", "Outcome", { hint: "The result: users, clients, numbers." }),
+    text("noDemoLabel", "Label when there's no demo video", { hint: "Shown on the card, e.g. “Demo coming soon” or “Check out the live site”. Leave empty for none." }),
     { key: "stack", label: "Stack", type: "lines" },
     { key: "image", label: "Screenshot", type: "group", columns: [...IMAGE.map((c) => ({ ...c, image: c.key === "src" })), FOCUS] },
     LINKS,

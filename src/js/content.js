@@ -111,6 +111,7 @@ function normalizeProject(block, categoryIds) {
   return {
     context: "",
     outcome: "",
+    noDemoLabel: "",
     stack: [],
     ...block,
     image: normalizeImage(block.image),
