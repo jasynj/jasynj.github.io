@@ -747,7 +747,10 @@
       "context": "Health tech",
       "summary": "A cross-device web app for checking visual acuity at home, pairing a laptop display with a smartphone as the remote input. A preliminary screening tool, not a replacement for an eye exam.",
       "stack": [
-        "WebSockets"
+        "Flask",
+        "SQLAlchemy",
+        "SQLite",
+        "JavaScript"
       ],
       "links": [
         {
@@ -764,7 +767,10 @@
         "src": "assets/images/visioncare.jpg",
         "alt": "VisionCare vision test screen"
       },
-      "noDemoLabel": "Demo coming soon"
+      "noDemoLabel": "Demo coming soon",
+      "demo": {
+        "url": "https://drive.google.com/file/d/1FO1dduvM3nmmf9y6PiujrI430vgzPp18/view"
+      }
     }
   ],
   "leadership": [
